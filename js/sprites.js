@@ -16,6 +16,30 @@
     silvarca: { src: 'assets/sprites/silvarca.png', l: 55, a: 54 },
     trovanor: { src: 'assets/sprites/trovanor.png', l: 47, a: 53 },
     eclipsor: { src: 'assets/sprites/eclipsor.png', l: 58, a: 62 },
+    fagulim: { src: 'assets/sprites/fagulim.png', l: 26, a: 35 },
+    nevim: { src: 'assets/sprites/nevim.png', l: 29, a: 34 },
+    faisquito: { src: 'assets/sprites/faisquito.png', l: 31, a: 32 },
+    marulho: { src: 'assets/sprites/marulho.png', l: 33, a: 32 },
+    lumico: { src: 'assets/sprites/lumico.png', l: 30, a: 34 },
+    breuzim: { src: 'assets/sprites/breuzim.png', l: 30, a: 32 },
+    magmoro: { src: 'assets/sprites/magmoro.png', l: 46, a: 44 },
+    espinhaco: { src: 'assets/sprites/espinhaco.png', l: 46, a: 41 },
+    marejao: { src: 'assets/sprites/marejao.png', l: 46, a: 42 },
+    gelurso: { src: 'assets/sprites/gelurso.png', l: 46, a: 43 },
+    auralume: { src: 'assets/sprites/auralume.png', l: 43, a: 46 },
+    penumbro: { src: 'assets/sprites/penumbro.png', l: 48, a: 44 },
+    vulcanor: { src: 'assets/sprites/vulcanor.png', l: 52, a: 53 },
+    rosargo: { src: 'assets/sprites/rosargo.png', l: 54, a: 50 },
+    abissaur: { src: 'assets/sprites/abissaur.png', l: 60, a: 53 },
+    glaciarca: { src: 'assets/sprites/glaciarca.png', l: 60, a: 51 },
+    alvorel: { src: 'assets/sprites/alvorel.png', l: 62, a: 60 },
+    noturnix: { src: 'assets/sprites/noturnix.png', l: 62, a: 53 },
+    fenixal: { src: 'assets/sprites/fenixal.png', l: 60, a: 62 },
+    astravolt: { src: 'assets/sprites/astravolt.png', l: 62, a: 58 },
+    arborion: { src: 'assets/sprites/arborion.png', l: 61, a: 62 },
+    leviatar: { src: 'assets/sprites/leviatar.png', l: 59, a: 62 },
+    celestiel: { src: 'assets/sprites/celestiel.png', l: 62, a: 59 },
+    umbralis: { src: 'assets/sprites/umbralis.png', l: 56, a: 62 },
   };
 
   const imagens = {};
@@ -25,8 +49,30 @@
     imagens[id].src = f.src;
   })));
 
-  PD.desenharSprite = (ctx, id, pose, x, y) => {
-    const img = imagens[id];
-    if (img?.naturalWidth) ctx.drawImage(img, PD.POSES.indexOf(pose) * PD.TAM, 0, PD.TAM, PD.TAM, x, y, PD.TAM, PD.TAM);
+  // Folha recolorida de uma variante, feita uma vez e guardada.
+  const recoloridas = {};
+  function folha(id, variante) {
+    const img = imagens[id], m = PD.VARIANTES[variante]?.cor;
+    if (!m) return img;
+    return (recoloridas[`${id}:${variante}`] ??= (() => {
+      const c = document.createElement('canvas');
+      c.width = img.naturalWidth; c.height = img.naturalHeight;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      try {
+        const d = g.getImageData(0, 0, c.width, c.height), px = d.data;
+        for (let i = 0; i < px.length; i += 4) {
+          const [r, v, b] = [px[i], px[i + 1], px[i + 2]];
+          if (r + v + b < 130) continue; // o contorno escuro fica como está
+          for (let k = 0; k < 3; k++) px[i + k] = m[k * 4] * r + m[k * 4 + 1] * v + m[k * 4 + 2] * b + m[k * 4 + 3];
+        }
+        g.putImageData(d, 0, 0);
+      } catch { /* index.html aberto direto do disco: o navegador não deixa ler os pixels */ }
+      return c;
+    })());
+  }
+
+  PD.desenharSprite = (ctx, id, pose, x, y, variante) => {
+    if (imagens[id]?.naturalWidth) ctx.drawImage(folha(id, variante), PD.POSES.indexOf(pose) * PD.TAM, 0, PD.TAM, PD.TAM, x, y, PD.TAM, PD.TAM);
   };
 })((globalThis.PD ??= {}));

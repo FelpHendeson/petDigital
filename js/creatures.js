@@ -1,35 +1,142 @@
 // Catálogo: criaturas, estágios e regras de evolução. Mexa aqui para balancear o jogo.
 (function (PD) {
-  // Tempos em minutos de jogo. "dura" = idade mínima no estágio para evoluir.
+  // Tempos em minutos de jogo. "dura" = idade mínima no estágio para evoluir;
+  // "heranca" = poder que o próximo ovo recebe.
   PD.ESTAGIOS = {
-    ovo: { nome: 'Ovo', dura: 1 },
-    bebe: { nome: 'Bebê', dura: 10, fome: 5, animo: 7, coco: 9, tetoPoder: 0 },
-    novato: { nome: 'Novato', dura: 12 * 60, fome: 60, animo: 70, coco: 150, tetoPoder: 25 },
-    campeao: { nome: 'Campeão', dura: 36 * 60, fome: 75, animo: 90, coco: 180, tetoPoder: 60 },
-    supremo: { nome: 'Supremo', dura: Infinity, fome: 90, animo: 110, coco: 200, tetoPoder: 120 },
+    ovo: { nome: 'Ovo', dura: 10 },
+    bebe: { nome: 'Bebê', dura: 10, fome: 5, animo: 7, coco: 9, tetoPoder: 0, heranca: 0 },
+    novato: { nome: 'Novato', dura: 12 * 60, fome: 60, animo: 70, coco: 150, tetoPoder: 25, heranca: 0 },
+    campeao: { nome: 'Campeão', dura: 36 * 60, fome: 75, animo: 90, coco: 180, tetoPoder: 60, heranca: 1 },
+    supremo: { nome: 'Supremo', dura: 72 * 60, fome: 90, animo: 110, coco: 200, tetoPoder: 120, heranca: 3 },
+    lendario: { nome: 'Lendário', dura: Infinity, fome: 100, animo: 120, coco: 220, tetoPoder: 180, heranca: 6 },
   };
 
+  // Números das regras. O Guia do jogo lê daqui, então o texto nunca fica diferente do que acontece.
+  PD.REGRAS = {
+    calorMax: 4, calorQuente: 2.5, calorFrio: 0.8,
+    tolerancia: 20, // minutos com barra zerada até contar como descuido
+    adoeceFome: 360, adoeceSujeira: 60, docesSeguidos: 6,
+    recuperacao: 30, // minutos de repouso depois do remédio
+    fatal: 48 * 60, // minutos reais, acordado, sem remédio depois que o jogador viu a doença
+    abandono: 7, avisosAbandono: [5, 6.5], // dias reais sem abrir o jogo
+    energia: 20, // minutos para recuperar 1 de energia
+    herancaMax: 40,
+  };
+
+  // "tecnica" e "final" são os ataques que toda criatura do elemento aprende.
   PD.ELEMENTOS = {
-    neutro: { nome: 'Neutro' },
-    fogo: { nome: 'Fogo', vence: 'planta' },
-    planta: { nome: 'Planta', vence: 'raio' },
-    raio: { nome: 'Raio', vence: 'fogo' },
-    sombra: { nome: 'Sombra' },
+    neutro: { nome: 'Neutro', vence: '', cor: '#d8d4e6' },
+    fogo: { nome: 'Fogo', vence: 'planta', cor: '#ff8a2e', tecnica: 'Brasa Viva', efeito: 'queima', final: 'Erupção' },
+    planta: { nome: 'Planta', vence: 'raio', cor: '#8ee04a', tecnica: 'Raiz Faminta', efeito: 'drena', final: 'Selva Furiosa' },
+    raio: { nome: 'Raio', vence: 'agua', cor: '#ffe14a', tecnica: 'Choque', efeito: 'paralisa', final: 'Tempestade' },
+    agua: { nome: 'Água', vence: 'fogo', cor: '#5fc9ea', tecnica: 'Casco de Gelo', efeito: 'escudo', final: 'Maremoto' },
+    luz: { nome: 'Luz', vence: 'sombra', cor: '#fff3a0', tecnica: 'Alvorada', efeito: 'cura', final: 'Clarão Eterno' },
+    sombra: { nome: 'Sombra', vence: 'luz', cor: '#b05cff', tecnica: 'Maldição', efeito: 'fraqueza', final: 'Eclipse' },
+  };
+  PD.EFEITOS = {
+    queima: 'O rival perde vida por 3 turnos.',
+    drena: 'Recupera metade do dano em vida.',
+    paralisa: 'O rival perde a vez.',
+    escudo: 'Corta pela metade o próximo golpe do rival.',
+    cura: 'Recupera um quinto da vida.',
+    fraqueza: 'O rival bate mais fraco por 2 turnos.',
+  };
+  PD.TIPOS = {
+    guardiao: { nome: 'Guardião', vence: 'glitch' },
+    glitch: { nome: 'Glitch', vence: 'fera' },
+    fera: { nome: 'Fera', vence: 'guardiao' },
   };
 
-  PD.CRIATURAS = {
-    ovo: { nome: 'Ovo', estagio: 'ovo', elemento: 'neutro', base: 0, golpe: '', dica: 'Aqueça com toques para chocar.' },
-    gotim: { nome: 'Gotim', estagio: 'bebe', elemento: 'neutro', base: 5, golpe: 'Bolha', dica: 'Sai de todo ovo.' },
-    brasalto: { nome: 'Brasalto', estagio: 'novato', elemento: 'fogo', base: 20, golpe: 'Sopro de Brasa', dica: 'Gotim que come mais carne, ou carne e doce por igual.' },
-    musgoto: { nome: 'Musgoto', estagio: 'novato', elemento: 'planta', base: 20, golpe: 'Chuva de Folhas', dica: 'Gotim que come mais doce do que carne.' },
-    fornalux: { nome: 'Fornalux', estagio: 'campeao', elemento: 'fogo', base: 45, golpe: 'Fornalha Rubra', dica: 'Brasalto bem cuidado.' },
-    florumbra: { nome: 'Florumbra', estagio: 'campeao', elemento: 'planta', base: 45, golpe: 'Punho de Raiz', dica: 'Musgoto bem cuidado.' },
-    raiozil: { nome: 'Raiozil', estagio: 'campeao', elemento: 'raio', base: 47, golpe: 'Presa Voltaica', dica: 'Novato bem cuidado com 5 vitórias.' },
-    lodaco: { nome: 'Lodaço', estagio: 'campeao', elemento: 'sombra', base: 40, golpe: 'Onda de Lodo', dica: 'Novato com 4 ou mais descuidos.' },
-    solarion: { nome: 'Solárion', estagio: 'supremo', elemento: 'fogo', base: 88, golpe: 'Coroa Solar', dica: 'Fornalux com 5 vitórias e até 3 descuidos.' },
-    silvarca: { nome: 'Silvarca', estagio: 'supremo', elemento: 'planta', base: 86, golpe: 'Floresta Viva', dica: 'Florumbra com 5 vitórias e até 3 descuidos.' },
-    trovanor: { nome: 'Trovanor', estagio: 'supremo', elemento: 'raio', base: 90, golpe: 'Juízo do Trovão', dica: 'Raiozil com 5 vitórias e até 3 descuidos.' },
-    eclipsor: { nome: 'Eclipsor', estagio: 'supremo', elemento: 'sombra', base: 95, golpe: 'Noite Total', dica: 'Lodaço que vence 10 batalhas e dá a volta por cima.' },
+  // Cada linha: id, nome, estágio, elemento, tipo, poder base, golpe especial.
+  PD.CRIATURAS = Object.fromEntries([
+    ['ovo', 'Ovo', 'ovo', 'neutro', 'guardiao', 0, ''],
+    ['fagulim', 'Fagulim', 'bebe', 'fogo', 'fera', 5, 'Faísca'],
+    ['gotim', 'Gotim', 'bebe', 'agua', 'guardiao', 5, 'Bolha'],
+    ['nevim', 'Nevim', 'bebe', 'luz', 'glitch', 5, 'Floco'],
+
+    ['brasalto', 'Brasalto', 'novato', 'fogo', 'fera', 20, 'Sopro de Brasa'],
+    ['faisquito', 'Faisquito', 'novato', 'raio', 'glitch', 20, 'Estalo'],
+    ['musgoto', 'Musgoto', 'novato', 'planta', 'guardiao', 20, 'Chuva de Folhas'],
+    ['marulho', 'Marulho', 'novato', 'agua', 'fera', 20, 'Jato Salgado'],
+    ['lumico', 'Lumico', 'novato', 'luz', 'guardiao', 20, 'Pisca-Pisca'],
+    ['breuzim', 'Breuzim', 'novato', 'sombra', 'glitch', 20, 'Susto'],
+
+    ['fornalux', 'Fornalux', 'campeao', 'fogo', 'guardiao', 45, 'Fornalha Rubra'],
+    ['magmoro', 'Magmoro', 'campeao', 'fogo', 'glitch', 46, 'Punho de Lava'],
+    ['raiozil', 'Raiozil', 'campeao', 'raio', 'fera', 47, 'Presa Voltaica'],
+    ['florumbra', 'Florumbra', 'campeao', 'planta', 'guardiao', 45, 'Punho de Raiz'],
+    ['espinhaco', 'Espinhaço', 'campeao', 'planta', 'fera', 46, 'Rajada de Espinhos'],
+    ['marejao', 'Marejão', 'campeao', 'agua', 'guardiao', 45, 'Onda Alta'],
+    ['gelurso', 'Gelurso', 'campeao', 'agua', 'fera', 47, 'Patada Glacial'],
+    ['auralume', 'Auralume', 'campeao', 'luz', 'guardiao', 46, 'Pena de Luz'],
+    ['penumbro', 'Penumbro', 'campeao', 'sombra', 'fera', 46, 'Garra Noturna'],
+    ['lodaco', 'Lodaço', 'campeao', 'sombra', 'glitch', 40, 'Onda de Lodo'],
+
+    ['solarion', 'Solárion', 'supremo', 'fogo', 'guardiao', 88, 'Coroa Solar'],
+    ['vulcanor', 'Vulcanor', 'supremo', 'fogo', 'glitch', 90, 'Cratera'],
+    ['trovanor', 'Trovanor', 'supremo', 'raio', 'fera', 90, 'Juízo do Trovão'],
+    ['silvarca', 'Silvarca', 'supremo', 'planta', 'guardiao', 86, 'Floresta Viva'],
+    ['rosargo', 'Rosargo', 'supremo', 'planta', 'glitch', 89, 'Jardim de Garras'],
+    ['abissaur', 'Abissaur', 'supremo', 'agua', 'fera', 88, 'Pressão Abissal'],
+    ['glaciarca', 'Glaciarca', 'supremo', 'agua', 'guardiao', 90, 'Era do Gelo'],
+    ['alvorel', 'Alvorel', 'supremo', 'luz', 'guardiao', 88, 'Lança da Aurora'],
+    ['noturnix', 'Noturnix', 'supremo', 'sombra', 'fera', 90, 'Voo sem Lua'],
+    ['eclipsor', 'Eclipsor', 'supremo', 'sombra', 'glitch', 95, 'Noite Total'],
+
+    ['fenixal', 'Fenixal', 'lendario', 'fogo', 'guardiao', 145, 'Renascer das Cinzas'],
+    ['astravolt', 'Astravolt', 'lendario', 'raio', 'fera', 147, 'Relâmpago Estelar'],
+    ['arborion', 'Arborion', 'lendario', 'planta', 'guardiao', 144, 'Raiz do Mundo'],
+    ['leviatar', 'Leviatar', 'lendario', 'agua', 'fera', 146, 'Dilúvio'],
+    ['celestiel', 'Celestiel', 'lendario', 'luz', 'guardiao', 148, 'Mil Asas'],
+    ['umbralis', 'Umbralis', 'lendario', 'sombra', 'glitch', 150, 'Buraco Negro'],
+  ].map(([id, nome, estagio, elemento, tipo, base, golpe]) => [id, { nome, estagio, elemento, tipo, base, golpe }]));
+
+  // Rotas de evolução, na ordem em que são testadas: vale a primeira com todas as condições cumpridas.
+  // Rota sem condição é o caminho padrão. As contagens são só do estágio atual.
+  PD.ROTAS = {
+    ovo: [['fagulim', { calor: 'quente' }], ['nevim', { calor: 'frio' }], ['gotim', {}]],
+    fagulim: [['breuzim', { faminto: true }], ['faisquito', { dieta: 'doce' }], ['brasalto', {}]],
+    gotim: [['breuzim', { faminto: true }], ['musgoto', { dieta: 'doce' }], ['brasalto', { dieta: 'carne' }], ['marulho', {}]],
+    nevim: [['breuzim', { faminto: true }], ['lumico', { dieta: 'doce' }], ['marulho', {}]],
+
+    brasalto: [['lodaco', { errosMin: 4 }], ['raiozil', { vitorias: 5 }], ['magmoro', { treinos: 10 }], ['fornalux', {}]],
+    faisquito: [['lodaco', { errosMin: 4 }], ['auralume', { vitorias: 5, errosMax: 1 }], ['magmoro', { treinos: 10 }], ['raiozil', {}]],
+    musgoto: [['lodaco', { errosMin: 4 }], ['raiozil', { vitorias: 5 }], ['espinhaco', { treinos: 10 }], ['florumbra', {}]],
+    marulho: [['lodaco', { errosMin: 4 }], ['gelurso', { vitorias: 5 }], ['espinhaco', { treinos: 10 }], ['marejao', {}]],
+    lumico: [['penumbro', { errosMin: 4 }], ['gelurso', { treinos: 10 }], ['auralume', {}]],
+    breuzim: [['lodaco', { errosMin: 4 }], ['auralume', { vitorias: 5, errosMax: 0 }], ['penumbro', {}]],
+
+    fornalux: [['solarion', { vitorias: 5, errosMax: 3 }], ['vulcanor', { vitorias: 5, errosMin: 4 }]],
+    magmoro: [['solarion', { vitorias: 5, errosMax: 0 }], ['vulcanor', { vitorias: 5 }]],
+    raiozil: [['trovanor', { vitorias: 5, errosMax: 3 }], ['noturnix', { vitorias: 8, errosMin: 4 }]],
+    florumbra: [['silvarca', { vitorias: 5, errosMax: 3 }], ['rosargo', { vitorias: 5, errosMin: 4 }]],
+    espinhaco: [['trovanor', { vitorias: 8, treinos: 15 }], ['rosargo', { vitorias: 5 }]],
+    marejao: [['glaciarca', { vitorias: 5, treinos: 15 }], ['abissaur', { vitorias: 5 }]],
+    gelurso: [['abissaur', { vitorias: 5, errosMin: 4 }], ['glaciarca', { vitorias: 5 }]],
+    auralume: [['alvorel', { vitorias: 5, errosMax: 3 }], ['noturnix', { vitorias: 5, errosMin: 4 }]],
+    penumbro: [['alvorel', { vitorias: 8, errosMax: 0 }], ['noturnix', { vitorias: 5 }]],
+    lodaco: [['rosargo', { vitorias: 6, errosMax: 0 }], ['eclipsor', { vitorias: 10 }]],
+
+    solarion: [['celestiel', { vitorias: 20, errosMax: 0 }], ['fenixal', { vitorias: 10, treinos: 20, errosMax: 2 }]],
+    vulcanor: [['umbralis', { vitorias: 15, errosMin: 4 }], ['fenixal', { vitorias: 10, treinos: 20, errosMax: 2 }]],
+    trovanor: [['astravolt', { vitorias: 10, treinos: 20, errosMax: 2 }]],
+    silvarca: [['celestiel', { vitorias: 20, errosMax: 0 }], ['arborion', { vitorias: 10, treinos: 20, errosMax: 2 }]],
+    rosargo: [['umbralis', { vitorias: 15, errosMin: 4 }], ['arborion', { vitorias: 10, treinos: 20, errosMax: 2 }]],
+    abissaur: [['leviatar', { vitorias: 10, treinos: 20, errosMax: 2 }]],
+    glaciarca: [['astravolt', { vitorias: 20, treinos: 10 }], ['leviatar', { vitorias: 10, treinos: 20, errosMax: 2 }]],
+    alvorel: [['celestiel', { vitorias: 10, treinos: 20, errosMax: 2 }]],
+    noturnix: [['astravolt', { vitorias: 20, errosMax: 0 }], ['umbralis', { vitorias: 10, treinos: 20 }]],
+    eclipsor: [['celestiel', { vitorias: 20, errosMax: 0 }], ['umbralis', { vitorias: 10, treinos: 20 }]],
+  };
+
+  // Variantes nascem com o ovo e ficam por toda a vida. "cor" é uma matriz de cor 3x4
+  // (vermelho, verde e azul de saída; quarta coluna soma), aplicada aqui e nos widgets do Android.
+  PD.VARIANTES = {
+    comum: { nome: 'Comum', chance: 0, efeito: 'As cores de sempre.' },
+    aurora: { nome: 'Aurora', chance: 0.12, efeito: 'O ânimo cai mais devagar.', cor: [0, 0, 1, 0, 1, 0, 0, 0, 0, 1, 0, 0] },
+    noturna: { nome: 'Noturna', chance: 0.1, efeito: 'Recupera energia mais rápido.', cor: [0.45, 0.1, 0.15, 0, 0.1, 0.4, 0.15, 0, 0.25, 0.25, 0.6, 24] },
+    cristal: { nome: 'Cristal', chance: 0.07, efeito: 'Tem mais vida nas batalhas.', cor: [0.35, 0.3, 0.15, 60, 0.2, 0.55, 0.2, 60, 0.2, 0.35, 0.45, 80] },
+    dourada: { nome: 'Dourada', chance: 0.03, efeito: 'Ganha metade a mais de moedas em batalhas.', cor: [0.5, 0.7, 0.2, 10, 0.4, 0.55, 0.15, -8, 0.15, 0.2, 0.1, -10] },
   };
 
   // Usados pela Mochila. "usar" altera o pet e devolve false quando não faria efeito.
@@ -39,6 +146,7 @@
     banquete: { nome: 'Banquete', preco: 30, efeito: 'Enche fome e ânimo', usar: (p) => (p.fome < PD.MAX || p.animo < PD.MAX) && ((p.fome = p.animo = PD.MAX), (p.minFome = p.minTriste = p.cFome = p.cAnimo = 0), true) },
     amuleto: { nome: 'Amuleto', preco: 45, efeito: 'Mais vida na próxima batalha', usar: (p) => !p.amuleto && (p.amuleto = true) },
     elixir: { nome: 'Elixir', preco: 60, efeito: 'Apaga um descuido', usar: (p) => p.erros > 0 && (p.erros--, true) },
+    prisma: { nome: 'Prisma', preco: 150, efeito: 'Muda a variante de cor', usar: (p) => PD.trocarVariante(p) },
   };
 
   PD.CENARIOS = {
@@ -59,19 +167,5 @@
     vitoria: { nome: 'Vencer 2 batalhas', meta: 2 },
   };
   PD.PREMIO_MISSAO = 15;
-  PD.PREMIO_VITORIA = { novato: 10, campeao: 18, supremo: 28 };
-
-  const bemCuidado = (p) => p.vitorias >= 5 && p.erros <= 3;
-
-  // Recebe o pet e devolve o id da próxima forma, ou null se ainda não puder evoluir.
-  PD.EVOLUCAO = {
-    ovo: () => 'gotim',
-    gotim: (p) => (p.doce > p.carne ? 'musgoto' : 'brasalto'),
-    brasalto: (p) => (p.erros >= 4 ? 'lodaco' : p.vitorias >= 5 ? 'raiozil' : 'fornalux'),
-    musgoto: (p) => (p.erros >= 4 ? 'lodaco' : p.vitorias >= 5 ? 'raiozil' : 'florumbra'),
-    fornalux: (p) => (bemCuidado(p) ? 'solarion' : null),
-    florumbra: (p) => (bemCuidado(p) ? 'silvarca' : null),
-    raiozil: (p) => (bemCuidado(p) ? 'trovanor' : null),
-    lodaco: (p) => (p.vitorias >= 10 ? 'eclipsor' : null),
-  };
+  PD.PREMIO_VITORIA = { novato: 10, campeao: 18, supremo: 28, lendario: 40 };
 })((globalThis.PD ??= {}));

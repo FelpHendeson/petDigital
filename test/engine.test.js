@@ -6,32 +6,54 @@ const PD = globalThis.PD;
 
 const MIN = 60000;
 const DIA = new Date(2026, 0, 10, 9, 0).getTime(); // 9h da manhã
-const pet = (id, extra) => Object.assign(PD.novoPet(DIA), { id, fome: 4, animo: 4 }, extra);
+const pet = (id, extra) => Object.assign(PD.novoPet(DIA), { id, fome: 4, animo: 4, variante: 'comum' }, extra);
 
-test('ovo choca com o tempo ou com dez toques', () => {
-  const a = PD.novoPet(DIA);
-  PD.avancar(a, DIA + MIN);
-  assert.equal(a.id, 'gotim');
-  const b = PD.novoPet(DIA);
-  for (let i = 0; i < 9; i++) PD.aquecer(b);
-  assert.equal(b.id, 'ovo');
-  PD.aquecer(b);
-  assert.equal(b.id, 'gotim');
+test('o calor do ovo decide o bebê e o tempo', () => {
+  const chocar = (cuidar) => {
+    const p = PD.novoPet(DIA);
+    let min = 0;
+    while (p.id === 'ovo') { cuidar(p, min); PD.avancar(p, DIA + ++min * MIN); }
+    return [p.id, min];
+  };
+  assert.deepEqual(chocar((p) => { while (PD.aquecer(p).ok); }), ['fagulim', 5]);
+  assert.deepEqual(chocar((p, min) => { if (!min) while (PD.aquecer(p).ok); }), ['gotim', 6]);
+  assert.deepEqual(chocar(() => {}), ['nevim', 9]);
 });
 
 test('a dieta do bebê decide o novato', () => {
-  for (const [dieta, id] of [[{ carne: 2, doce: 1 }, 'brasalto'], [{ carne: 1, doce: 2 }, 'musgoto']]) {
-    const p = pet('gotim', dieta);
+  const casos = [['gotim', { carne: 2, doce: 1 }, 'brasalto'], ['gotim', { carne: 1, doce: 2 }, 'musgoto'], ['gotim', {}, 'marulho'],
+    ['fagulim', { doce: 1 }, 'faisquito'], ['nevim', { doce: 1 }, 'lumico'], ['nevim', { fome: 0 }, 'breuzim']];
+  for (const [bebe, x, id] of casos) {
+    const p = pet(bebe, x);
     PD.avancar(p, DIA + 10 * MIN);
     assert.equal(p.id, id);
   }
 });
 
-test('cuidado e vitórias decidem o campeão', () => {
-  const evo = (x) => PD.EVOLUCAO.brasalto(pet('brasalto', x));
+test('cuidado, vitórias e treinos decidem o campeão', () => {
+  const evo = (x) => PD.rotaAtual(pet('brasalto', x))[0];
   assert.equal(evo({}), 'fornalux');
+  assert.equal(evo({ treinosFase: 10 }), 'magmoro');
   assert.equal(evo({ vitorias: 5 }), 'raiozil');
   assert.equal(evo({ vitorias: 5, erros: 4 }), 'lodaco');
+});
+
+test('toda criatura é alcançável, e cada rota pode mesmo acontecer', () => {
+  const ordem = Object.keys(PD.ESTAGIOS), vistos = new Set(['ovo']);
+  for (const [de, rotas] of Object.entries(PD.ROTAS)) {
+    for (const [para, quando] of rotas) {
+      vistos.add(para);
+      assert.equal(ordem.indexOf(PD.CRIATURAS[para].estagio), ordem.indexOf(PD.CRIATURAS[de].estagio) + 1, `${de} > ${para}`);
+      const calor = { quente: 4, frio: 0 }[quando.calor] ?? 1.5;
+      // Cumpre só o que a rota pede. Nas que não falam de descuidos, basta existir uma quantidade que leve até ela.
+      const chega = [quando.errosMin ?? quando.errosMax ?? 0, 1].some((erros) => PD.rotaAtual(pet(de, {
+        minOvo: 10, somaCalor: calor * 10, fome: quando.faminto ? 0 : 4, carne: quando.dieta === 'carne' ? 1 : 0, doce: quando.dieta === 'doce' ? 1 : 0,
+        erros, vitorias: quando.vitorias ?? 0, treinosFase: quando.treinos ?? 0,
+      }))?.[0] === para);
+      assert.ok(chega, `${de} > ${para}`);
+    }
+  }
+  assert.deepEqual(Object.keys(PD.CRIATURAS).filter((id) => !vistos.has(id)), []);
 });
 
 test('campeão espera até cumprir os requisitos', () => {
@@ -63,12 +85,47 @@ test('dormindo não sente fome e recupera energia', () => {
   assert.ok(!PD.dormindo(p));
 });
 
-test('doença sem remédio por 48h faz o pet partir, também no ritmo rápido', () => {
+const partida = (ev) => ev.find((e) => e.tipo === 'partiu')?.causa;
+
+test('doença vista e sem remédio por 48h faz o pet partir, também no ritmo rápido', () => {
   for (const velocidade of [1, 12]) {
     const p = pet('fornalux', { doente: true, velocidade });
-    assert.ok(!PD.avancar(p, DIA + 12 * 60 * MIN).some((e) => e.tipo === 'partiu'));
-    assert.ok(PD.avancar(p, DIA + 6 * 24 * 60 * MIN).some((e) => e.tipo === 'partiu'));
+    PD.visitar(p, DIA);
+    assert.equal(partida(PD.avancar(p, DIA + 12 * 60 * MIN)), undefined);
+    assert.equal(partida(PD.avancar(p, DIA + 6 * 24 * 60 * MIN)), 'doença');
   }
+});
+
+test('só mais de uma semana sem visita é abandono, mesmo que adoeça sozinho', () => {
+  const D = 24 * 60 * MIN;
+  for (const velocidade of [1, 12]) {
+    const p = pet('fornalux', { velocidade });
+    assert.equal(partida(PD.avancar(p, DIA + 6.9 * D)), undefined);
+    assert.equal(p.doente, true);
+    assert.equal(partida(PD.avancar(structuredClone(p), DIA + 7 * D)), 'abandono');
+    PD.visitar(p, DIA + 6.9 * D);
+    PD.medicar(p);
+    assert.equal(partida(PD.avancar(p, DIA + 13 * D)), undefined);
+  }
+  const ovo = PD.novoPet(DIA);
+  assert.equal(partida(PD.avancar(ovo, DIA + 30 * D)), undefined);
+});
+
+test('visitado todo dia e medicado, não morre nunca', () => {
+  const p = pet('fenixal');
+  for (let d = 1; d <= 400; d++) {
+    assert.equal(partida(PD.avancar(p, DIA + d * 24 * 60 * MIN)), undefined);
+    PD.visitar(p, p.relogio);
+    PD.medicar(p); p.fome = p.animo = 4; PD.limpar(p);
+  }
+});
+
+test('remédio pede repouso antes de lutar', () => {
+  const p = pet('brasalto', { doente: true });
+  assert.ok(PD.medicar(p).ok);
+  assert.equal(PD.podeLutar(p).ok, false);
+  PD.avancar(p, DIA + 30 * MIN);
+  assert.ok(PD.podeLutar(p).ok);
 });
 
 test('sexto doce seguido adoece', () => {
@@ -90,7 +147,7 @@ test('mirar bem vence, mirar mal perde', () => {
     for (let i = 0; i < 400; i++) {
       const p = pet('brasalto', { poder: 5 });
       const b = PD.novaBatalha(p).batalha;
-      while (!b.fim) PD.golpear(p, b, precisao);
+      while (!b.fim) PD.golpear(p, b, b.eu.carga ? 'especial' : 'rapido', precisao);
       if (b.fim === 'vitoria') v++;
     }
     return v / 400;
@@ -99,11 +156,51 @@ test('mirar bem vence, mirar mal perde', () => {
   assert.ok(taxa(0.1) < 0.5);
 });
 
-test('renascer mantém o álbum e deixa herança', () => {
-  assert.equal(PD.renascer(pet('fornalux'), DIA), null);
-  const n = PD.renascer(pet('solarion', { poder: 60, dex: ['ovo', 'solarion'] }), DIA);
+test('efeitos dos ataques', () => {
+  const luta = (id, carga = 3) => {
+    const p = pet(id, { poder: 20 }), { batalha: b } = PD.novaBatalha(p, () => 0.99);
+    Object.assign(b.eu, { carga, hp: 50 });
+    b.rival.hp = b.rival.max = 5000;
+    return [p, b];
+  };
+  let [p, b] = luta('raiozil');
+  const r = PD.golpear(p, b, 'tecnica', 0.5);
+  assert.ok(r.presoRival && !r.dele && !b.rival.preso);
+  assert.equal(b.eu.carga, 1);
+  [p, b] = luta('auralume');
+  assert.ok(PD.golpear(p, b, 'tecnica', 0.5).meio.eu > 50);
+  [p, b] = luta('fornalux');
+  assert.ok(PD.golpear(p, b, 'tecnica', 0.5).queimaRival > 0);
+  assert.deepEqual(PD.ataques('brasalto').map((a) => !!a.falta), [false, false, true, true]);
+  assert.deepEqual(PD.ataques('fenixal').map((a) => !!a.falta), [false, false, false, false]);
+});
+
+test('elementos e tipos', () => {
+  assert.equal(PD.vantagemElemento('fornalux', 'florumbra'), 1.25);
+  assert.equal(PD.vantagemElemento('florumbra', 'fornalux'), 0.8);
+  assert.equal(PD.vantagemElemento('alvorel', 'eclipsor'), 1.25);
+  assert.equal(PD.vantagemElemento('eclipsor', 'alvorel'), 1.25);
+  assert.equal(PD.vantagemTipo('fornalux', 'magmoro'), 1.15);
+});
+
+test('variantes: sorteio, troca e coleção', () => {
+  assert.equal(PD.novoPet(DIA, undefined, () => 0.01).variante, 'aurora');
+  assert.equal(PD.novoPet(DIA, undefined, () => 0.9).variante, 'comum');
+  const p = pet('brasalto', { mochila: { prisma: 1 } });
+  assert.ok(PD.usarItem(p, 'prisma').ok);
+  assert.notEqual(p.variante, 'comum');
+  assert.deepEqual(p.dexVariantes, [`brasalto:${p.variante}`]);
+});
+
+test('começar outro ovo mantém o álbum, deixa herança e guarda a lembrança', () => {
+  assert.equal(PD.renascer(PD.novoPet(DIA), DIA), null);
+  const velho = pet('solarion', { poder: 60, dex: ['ovo', 'solarion'], apelido: 'Sol' });
+  const n = PD.renascer(velho, DIA);
   assert.deepEqual([n.id, n.geracao, n.heranca], ['ovo', 2, 6]);
   assert.ok(n.dex.includes('solarion'));
+  assert.deepEqual([n.memorias[0].nome, n.memorias[0].causa], ['Sol', 'despedida']);
+  assert.equal(PD.renascer(velho, DIA, 'abandono').heranca, 0);
+  assert.equal(PD.renascer(pet('brasalto'), DIA).heranca, 0);
 });
 
 // Jogo salvo exatamente como a versão 1.1 gravava.
@@ -114,10 +211,27 @@ const SALVO_1_1 = {
   acordadoAte: 0, geracao: 2, heranca: 3, velocidade: 1, dex: ['ovo', 'gotim', 'brasalto'],
 };
 
+// E como a versão 2.0 gravava: um Supremo doente, parado há dez dias.
+const SALVO_2_0 = {
+  ...SALVO_1_1, versao: 2, id: 'trovanor', idade: 9000, doente: true, minDoente: 2000, apelido: 'Zeus', amuleto: true, moedas: 123, mochila: { bola: 2 },
+  cenarios: ['campo', 'praia'], cenario: 'praia', missoes: { dia: '', lista: [] }, opcoes: { som: false, vibrar: true, avisos: true, perguntou: true },
+};
+
+test('jogo da versão 2.0 continua igual e não morre por atualizar', () => {
+  const agora = DIA + 10 * 24 * 60 * MIN;
+  const p = PD.migrar(structuredClone(SALVO_2_0), agora);
+  for (const [k, v] of Object.entries(SALVO_2_0)) if (k !== 'versao') assert.deepEqual(p[k], v, k);
+  assert.deepEqual([p.versao, p.variante, p.memorias], [3, 'comum', []]);
+  assert.equal(partida(PD.avancar(p, agora)), undefined);
+  assert.deepEqual([p.id, p.apelido], ['trovanor', 'Zeus']);
+  PD.visitar(p, agora);
+  assert.equal(partida(PD.avancar(p, agora + 24 * 60 * MIN)), undefined);
+});
+
 test('jogo da versão 1.1 continua igual, com as novidades', () => {
   const p = PD.migrar(structuredClone(SALVO_1_1));
   for (const [k, v] of Object.entries(SALVO_1_1)) if (k !== 'versao') assert.deepEqual(p[k], v, k);
-  assert.equal(p.versao, 2);
+  assert.equal(p.versao, 3);
   assert.equal(p.moedas, 70);
   assert.equal(PD.nomeDe(p), 'Brasalto');
   p.moedas = 5;
@@ -165,6 +279,10 @@ test('a previsão bate com o que acontece e não mexe no pet', () => {
   assert.ok(linha.every((e, i) => !i || e.t >= linha[i - 1].t));
   assert.ok(linha.every((e) => !e.aviso || !PD.noite(e.t)), 'ninguém é avisado de madrugada');
   assert.ok(linha.at(-1).aviso.includes('partiu'));
+  assert.equal(linha.at(-1).t, DIA + 7 * 24 * 60 * MIN);
+  assert.equal(linha.filter((e) => e.aviso?.includes('vai embora em')).length, 2);
+  const rapido = PD.prever(pet('brasalto', { velocidade: 12 }), DIA);
+  assert.equal(rapido.at(-1).t, DIA + 7 * 24 * 60 * MIN);
 });
 
 test('a previsão não revela a nova forma', () => {

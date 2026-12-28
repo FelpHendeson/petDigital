@@ -14,18 +14,25 @@ falhou() {
 }
 tem() { ler; grep -qiE "$1" $XML; }
 espera() { for _ in $(seq 1 30); do if tem "$1"; then echo "ok: $1"; return; fi; sleep 1; done; falhou "não apareceu: $1"; }
-# Toca no centro do elemento cujo texto ou descrição casa com a expressão.
+# Toca no centro do elemento cujo texto ou descrição casa com a expressão (o segundo argumento escolhe qual, a partir de 0).
 toca() {
   espera "(text|content-desc)=\"($1)\""
-  read -r X Y < <(python3 -I - "$1" $XML <<'PY'
+  read -r X Y < <(python3 -I - "$1" $XML "${2:-0}" <<'PY'
 import re, sys
+achados = []
 for no in re.findall(r'<node [^>]*>', open(sys.argv[2], encoding='utf8').read()):
     if re.search(r'(?:text|content-desc)="(?:%s)"' % sys.argv[1], no, re.I):
         a, b, c, d = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', no).groups())
-        print((a + c) // 2, (b + d) // 2); break
+        achados.append(((a + c) // 2, (b + d) // 2))
+print(*achados[int(sys.argv[3])])
 PY
 )
   adb shell input tap "$X" "$Y"
+}
+adiantar() { # segundos
+  adb root >/dev/null; sleep 3; adb wait-for-device
+  adb shell settings put global auto_time 0
+  adb shell "date @$(($(adb shell date +%s | tr -d '\r') + $1))" >/dev/null
 }
 abrir() { adb shell am start -W -n $APP/.MainActivity >/dev/null; }
 
@@ -42,15 +49,17 @@ if [ -f anterior.apk ]; then
 else
   adb install -r petdigital.apk
   abrir; espera 'Toque no ovo'; sleep 2
-  for _ in $(seq 1 14); do adb shell input tap 540 900; sleep 0.3; done
+  for _ in $(seq 1 4); do adb shell input tap 540 900; sleep 0.5; done
+  adiantar 420 # o ovo quentinho no começo choca em 6 minutos e vira Gotim
   toca Pronto
 fi
 
 espera Gotim
-if ! tem 'Ativar avisos'; then toca Ajustes; toca 'Ligado'; fi
-foto 2-oferta-de-avisos
-toca 'Ativar avisos'
-toca 'Allow|Permitir'
+foto 2-atualizado
+if tem 'Ativar avisos'; then toca 'Ativar avisos'; toca 'Allow|Permitir'
+else # a versão anterior já tinha oferecido: liga em Ajustes, depois de som e vibração
+  toca Ajustes; toca Ligado 2; toca 'Allow|Permitir'; toca Fechar
+fi
 espera 'Loja'
 adb shell dumpsys package $APP | grep -q 'POST_NOTIFICATIONS: granted=true' || falhou 'permissão de avisos'
 
@@ -59,19 +68,19 @@ for W in 'Widget do pet' 'Widget com barras'; do
   abrir; toca Fechar
 done
 foto 3-jogo
+toca Guia; toca 'Tempo de vida e morte'; espera 'imortal'; foto 3-guia; adb shell input keyevent BACK; sleep 1 # o Fechar fica abaixo da dobra
+toca Evoluções; espera 'Evoluções: '; foto 3-evolucoes; adb shell input keyevent BACK; sleep 1
 adb shell input keyevent HOME; sleep 3
 foto 4-widgets
 espera 'Tudo bem'
 adb shell dumpsys alarm | grep -q "$APP/.Despertador" || falhou 'nenhum alarme agendado'
 
 # Meia hora à frente, com o jogo fechado: o bebê já está com fome.
-adb root >/dev/null; sleep 3; adb wait-for-device
-adb shell settings put global auto_time 0
-adb shell "date @$(($(adb shell date +%s | tr -d '\r') + 1800))" >/dev/null
+adiantar 1800
 for _ in $(seq 1 30); do adb shell dumpsys notification --noredact | grep -q "android.text=.*Gotim" && break; sleep 1; done
 adb shell dumpsys notification --noredact | grep "android.text=.*Gotim" || falhou 'a notificação não chegou'
 espera 'Está brilhando' # a nova forma continua surpresa até abrir o jogo
-if tem Brasalto; then falhou 'o jogo seguiu rodando fora da tela'; fi
+if tem 'Breuzim|Brasalto|Marulho'; then falhou 'o jogo seguiu rodando fora da tela'; fi
 foto 5-widgets-depois
 adb shell cmd statusbar expand-notifications; sleep 2
 foto 6-notificacao

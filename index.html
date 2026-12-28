@@ -13,20 +13,28 @@
     <h1 id="nome">Ovo</h1>
     <p id="ficha"></p>
     <p id="moedas"></p>
+    <button id="guia" type="button" aria-label="Guia">?</button>
   </header>
 
   <div class="visor">
     <canvas id="cena" width="160" height="128" role="img" aria-label="Seu pet"></canvas>
   </div>
   <p id="fala" class="fala" aria-live="polite"></p>
+  <p id="tempo" class="tempo"></p>
 
   <section id="painel">
     <dl class="medidores">
+      <div hidden><dt>Calor</dt><dd id="m-calor"></dd></div>
       <div><dt>Fome</dt><dd id="m-fome"></dd></div>
       <div><dt>Ânimo</dt><dd id="m-animo"></dd></div>
       <div><dt>Energia</dt><dd id="m-energia"></dd></div>
     </dl>
     <nav id="acoes" class="acoes" aria-label="Ações"></nav>
+  </section>
+
+  <section id="ataques" class="mira" hidden>
+    <p id="ataques-info"></p>
+    <div id="ataques-lista" class="ataques"></div>
   </section>
 
   <section id="mira" class="mira" hidden>
