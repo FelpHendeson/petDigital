@@ -1,0 +1,10 @@
+{
+  "name": "petdigital",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pet virtual de navegador: cuide, treine, batalhe e evolua.",
+  "scripts": {
+    "test": "node --test",
+    "build": "node scripts/build.js"
+  }
+}
