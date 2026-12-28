@@ -314,10 +314,10 @@
   function frase(p) {
     if (p.id === 'ovo') return 'Toque para chocar';
     if (dormindo(p)) return 'Dormindo';
-    if (p.doente) return 'Doente! Precisa de remédio';
+    if (p.doente) return 'Está doente!';
     if (p.fome === 0) return 'Morrendo de fome!';
     if (p.animo === 0) return 'Triste';
-    if (p.coco >= 3) return 'Precisa de limpeza';
+    if (p.coco >= 3) return 'Quer limpeza';
     if (p.fome === 1) return 'Com fome';
     return 'Tudo bem';
   }
@@ -334,7 +334,7 @@
     const anotar = (t, aviso) => {
       const foto = {
         id: mostrada, nome, fome: p.fome, animo: p.animo, energia: p.energia,
-        dorme: dormindo(p), frase: brilhou && !p.doente && p.fome ? 'Algo aconteceu! Abra o jogo' : frase(p),
+        dorme: dormindo(p), frase: brilhou && !p.doente && p.fome ? 'Está brilhando!' : frase(p),
       };
       const chave = JSON.stringify(foto);
       if (chave === antes && !aviso) return;
@@ -352,7 +352,7 @@
       const tem = (tipo) => eventos.some((e) => e.tipo === tipo);
       let aviso = null;
       if (tem('evoluiu')) { brilhou = true; aviso = `${nome} está brilhando! Venha ver.`; }
-      else if (tem('partiu')) { linha.push({ t: Math.round(p.relogio), id: 'ovo', nome: 'Ovo', fome: 0, animo: 0, energia: 0, dorme: false, frase: 'Um novo ovo espera por você', aviso: `${nome} partiu e deixou um ovo.` }); break; }
+      else if (tem('partiu')) { linha.push({ t: Math.round(p.relogio), id: 'ovo', nome: 'Ovo', fome: 0, animo: 0, energia: 0, dorme: false, frase: 'Um novo ovo chegou', aviso: `${nome} partiu e deixou um ovo.` }); break; }
       else if (tem('doente')) aviso = `${nome} ficou doente e precisa de remédio.`;
       else if (p.doente && v.minDoente < 24 * 60 && p.minDoente >= 24 * 60) aviso = `${nome} está doente há muito tempo. Se ninguém cuidar, vai partir.`;
       else if (v.fome > 0 && p.fome === 0) aviso = `${nome} está morrendo de fome!`;
