@@ -616,7 +616,9 @@
     }
   };
 
+  let parado = false;
   function relogio() {
+    if (parado) return;
     // Durante uma luta ou treino o tempo espera: é compensado na volta.
     if (modo === 'casa' && !anim) {
       const fora = Date.now() - pet.relogio > 10 * 60000;
@@ -628,10 +630,14 @@
     }
     pintarPainel();
   }
-  document.addEventListener('visibilitychange', () => (document.hidden ? (salvar(), PD.sincronizar()) : relogio()));
-  setInterval(salvar, 15000);
+  // Fora da tela o jogo para e vale a previsão entregue ao Android. Se ele seguisse rodando,
+  // refaria a previsão a cada instante e engoliria os avisos. A ausência é compensada na volta.
+  PD.pausar = () => { if (parado) return; salvar(); PD.sincronizar(); parado = true; };
+  PD.retomar = () => { parado = false; relogio(); };
+  document.addEventListener('visibilitychange', () => (document.hidden ? PD.pausar() : PD.retomar()));
+  setInterval(() => parado || salvar(), 15000);
   setInterval(relogio, 500);
-  setInterval(PD.sincronizar, 5000);
+  setInterval(() => parado || PD.sincronizar(), 5000);
   PD.carregarSprites().then(() => {
     relogio(); salvar(); PD.sincronizar();
     // Quem atualizou com o pet já nascido também recebe a oferta de avisos.

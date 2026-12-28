@@ -41,7 +41,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         naTela = false;
-        js("PD.sincronizar()");
+        js("PD.pausar()");
         web.onPause();
         super.onPause();
     }
@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
         super.onResume();
         naTela = true;
         web.onResume();
+        js("PD.retomar && PD.retomar()");
         Avisos.limpar(this);
         if (voltandoDosAjustes) {
             voltandoDosAjustes = false;

@@ -70,6 +70,8 @@ adb shell settings put global auto_time 0
 adb shell "date @$(($(adb shell date +%s | tr -d '\r') + 1800))" >/dev/null
 for _ in $(seq 1 30); do adb shell dumpsys notification --noredact | grep -q "android.text=.*Gotim" && break; sleep 1; done
 adb shell dumpsys notification --noredact | grep "android.text=.*Gotim" || falhou 'a notificação não chegou'
+espera 'Está brilhando' # a nova forma continua surpresa até abrir o jogo
+if tem Brasalto; then falhou 'o jogo seguiu rodando fora da tela'; fi
 foto 5-widgets-depois
 adb shell cmd statusbar expand-notifications; sleep 2
 foto 6-notificacao
