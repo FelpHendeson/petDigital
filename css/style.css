@@ -1,0 +1,63 @@
+@font-face { font-family: Jersey; src: url(../assets/fonts/jersey-10-latin-400-normal.woff2) format('woff2'); }
+:root { --tinta: #1d1633; --casca: #f4b93e; --sombra: #d08a1c; --tecla: #fff4d6; --tecla2: #e3c388; --rubro: #c22a4d; --fosco: #5b4a26; }
+* { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
+html { height: 100%; background: var(--casca); -webkit-text-size-adjust: 100%; }
+body {
+  min-height: 100%; display: grid; place-items: center; color: var(--tinta);
+  font: 400 22px/1.15 Jersey, ui-monospace, monospace; -webkit-tap-highlight-color: transparent; font-variant-ligatures: none; font-synthesis: none; user-select: none; -webkit-user-select: none;
+}
+.aparelho {
+  width: 100%; max-width: 440px; display: grid; gap: 14px;
+  padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
+}
+.topo { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+#ficha { text-align: right; }
+h1 { font-size: 40px; font-weight: 400; line-height: 1.1; }
+h2 { font-size: 34px; font-weight: 400; line-height: 1.15; }
+#ficha { font-size: 21px; }
+.visor { background: var(--tinta); padding: 10px; border-radius: 14px; box-shadow: 0 4px 0 var(--sombra); }
+canvas { display: block; image-rendering: pixelated; }
+#cena { width: 100%; height: auto; border-radius: 4px; cursor: pointer; }
+.fala { min-height: 2.6em; display: grid; place-items: center; text-align: center; }
+.medidores { display: grid; grid-template-columns: 4fr 4fr 5fr; gap: 12px; margin-bottom: 14px; }
+.medidores dt { font-size: 20px; }
+.medidores dd { display: flex; gap: 3px; height: 14px; }
+.medidores i { flex: 1; background: var(--sombra); border-radius: 2px; }
+.medidores i.cheio { background: var(--tinta); }
+.medidores .vazio dt { color: #8d1232; font-weight: 400; }
+.acoes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 8px; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+.acoes button, .grande, .opcao {
+  background: var(--tecla); border-radius: 10px; box-shadow: 0 4px 0 var(--tecla2); padding: 9px 2px 7px; min-height: 48px;
+}
+.acoes button { font-size: 19px; display: grid; justify-items: center; gap: 4px; }
+.acoes canvas { width: 36px; height: 36px; }
+.acoes button.pede { background: var(--tinta); color: #fff; box-shadow: 0 4px 0 #000; }
+button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--tecla2) !important; }
+button:focus-visible, #cena:focus-visible { outline: 3px solid var(--rubro); outline-offset: 2px; }
+.mira { display: grid; gap: 14px; text-align: center; }
+.trilho { position: relative; height: 34px; background: var(--tinta); border-radius: 8px; overflow: hidden; }
+#alvo { position: absolute; inset: 0 auto 0 0; background: #6fc142; }
+#cursor { position: absolute; top: 0; bottom: 0; left: 0; width: 6px; margin-left: -3px; background: #fff; }
+.grande { width: 100%; font-size: 28px; font-weight: 400; min-height: 64px; }
+#bater { background: var(--rubro); color: #fff; box-shadow: 0 4px 0 #7d1431; }
+dialog {
+  margin: auto; border: 0; padding: 0; width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
+  border-radius: 14px; background: var(--tecla); color: var(--tinta);
+}
+dialog::backdrop { background: #1d1633cc; }
+#janela-corpo { padding: 18px; display: grid; gap: 14px; }
+#janela-corpo .opcao, #janela-corpo .grande { background: var(--casca); box-shadow: 0 4px 0 var(--sombra); padding-inline: 12px; }
+.opcao[aria-pressed=true] { background: var(--tinta) !important; color: #fff; box-shadow: 0 4px 0 #000 !important; }
+#janela-corpo div > b { font-weight: 400; font-size: 26px; }
+.linha { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.dex { display: grid; gap: 10px; padding: 0; list-style: none; }
+.dex li { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; }
+.dex canvas { width: 96px; height: 96px; background: #9ad3c0; border-radius: 8px; }
+.dex .oculto canvas { filter: brightness(0); background: none; opacity: .35; }
+.dex b { font-weight: 400; font-size: 26px; }
+.dex p { font-size: 20px; line-height: 1.1; }
+.fatos { display: grid; grid-template-columns: auto auto; gap: 4px 12px; }
+.fatos dd { font-weight: 400; text-align: right; }
+@media (max-height: 640px) { .aparelho { max-width: 340px; gap: 8px; } .fala { min-height: 1.2em; } .medidores { margin-bottom: 8px; } .aparelho { padding-block: 10px; } }
