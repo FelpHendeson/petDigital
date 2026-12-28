@@ -7,13 +7,34 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.util.Log;
 import android.webkit.JavascriptInterface;
 import android.webkit.WebView;
+
+import androidx.credentials.Credential;
+import androidx.credentials.CredentialManager;
+import androidx.credentials.CredentialManagerCallback;
+import androidx.credentials.GetCredentialRequest;
+import androidx.credentials.GetCredentialResponse;
+import androidx.credentials.exceptions.GetCredentialCancellationException;
+import androidx.credentials.exceptions.GetCredentialException;
+import androidx.credentials.exceptions.NoCredentialException;
+
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption;
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential;
+
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.UUID;
+
+import org.json.JSONObject;
 
 /** Abre o jogo, que vai inteiro dentro do APK e funciona sem internet. */
 public class MainActivity extends Activity {
@@ -79,6 +100,46 @@ public class MainActivity extends Activity {
         if (pedido == PEDIDO_AVISOS) js("PD.avisosMudaram()");
     }
 
+    /** Abre a escolha de conta do Google e entrega ao jogo o token, que só vale junto com o nonce sorteado aqui. */
+    private void entrarGoogle(String cliente) {
+        String nonce = UUID.randomUUID().toString() + UUID.randomUUID();
+        GetCredentialRequest pedido = new GetCredentialRequest.Builder()
+                .addCredentialOption(new GetSignInWithGoogleOption.Builder(cliente).setNonce(sha256(nonce)).build())
+                .build();
+        CredentialManager.create(this).getCredentialAsync(this, pedido, null, getMainExecutor(),
+                new CredentialManagerCallback<GetCredentialResponse, GetCredentialException>() {
+                    @Override
+                    public void onResult(GetCredentialResponse resposta) {
+                        Credential c = resposta.getCredential();
+                        if (!GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL.equals(c.getType())) {
+                            js("PD.googleFalhou('erro')");
+                            return;
+                        }
+                        String token = GoogleIdTokenCredential.createFrom(c.getData()).getIdToken();
+                        js("PD.googleEntrou(" + JSONObject.quote(token) + "," + JSONObject.quote(nonce) + ")");
+                    }
+
+                    @Override
+                    public void onError(GetCredentialException e) {
+                        Log.w("petDigital", "Login com Google: " + e.getType(), e);
+                        js("PD.googleFalhou('" + (e instanceof GetCredentialCancellationException ? "cancelou"
+                                : e instanceof NoCredentialException ? "semconta" : "erro") + "')");
+                    }
+                });
+    }
+
+    private static String sha256(String texto) {
+        try {
+            StringBuilder hex = new StringBuilder();
+            for (byte b : MessageDigest.getInstance("SHA-256").digest(texto.getBytes(StandardCharsets.UTF_8))) {
+                hex.append(String.format("%02x", b));
+            }
+            return hex.toString();
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // todo Android tem SHA-256
+        }
+    }
+
     private void js(String codigo) {
         web.evaluateJavascript("globalThis.PD && " + codigo, null);
     }
@@ -121,6 +182,27 @@ public class MainActivity extends Activity {
                             .putExtra(Settings.EXTRA_APP_PACKAGE, getPackageName()));
                 }
             });
+        }
+
+        @JavascriptInterface
+        public String versao() {
+            try {
+                return app.getPackageManager().getPackageInfo(app.getPackageName(), 0).versionName;
+            } catch (PackageManager.NameNotFoundException e) {
+                throw new IllegalStateException(e);
+            }
+        }
+
+        /** Só abre downloads do próprio jogo. */
+        @JavascriptInterface
+        public void baixar(String link) {
+            if (!link.startsWith("https://github.com/FelpHendeson/petDigital/releases/")) return;
+            runOnUiThread(() -> startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(link))));
+        }
+
+        @JavascriptInterface
+        public void entrarGoogle(String cliente) {
+            runOnUiThread(() -> MainActivity.this.entrarGoogle(cliente));
         }
 
         @JavascriptInterface

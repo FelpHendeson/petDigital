@@ -7,8 +7,8 @@ android {
         applicationId 'br.felphendeson.petdigital'
         minSdk 26
         targetSdk 34
-        versionCode 5
-        versionName '3.1'
+        versionCode 6
+        versionName '4.0'
     }
     // Chave fixa e pública, só para uso pessoal: sem ela, cada compilação teria outra
     // assinatura e o Android não deixaria atualizar o app sem apagar o jogo salvo.
@@ -25,6 +25,13 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
     sourceSets.main.assets.srcDir layout.buildDirectory.dir('jogo')
+}
+
+// Login com Google. A segunda biblioteca atende os Androids anteriores ao 14.
+dependencies {
+    implementation 'androidx.credentials:credentials:1.5.0'
+    implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
+    implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
 }
 
 // O jogo é o arquivo único gerado por "npm run build" na raiz do repositório.

@@ -229,7 +229,9 @@ const SALVO_2_0 = {
 test('jogo da versão 2.0 continua igual e não morre por atualizar', () => {
   const agora = DIA + 10 * 24 * 60 * MIN;
   const p = PD.migrar(structuredClone(SALVO_2_0), agora);
-  for (const [k, v] of Object.entries(SALVO_2_0)) if (k !== 'versao') assert.deepEqual(p[k], v, k);
+  const { versao, opcoes, ...igual } = SALVO_2_0;
+  for (const [k, v] of Object.entries(igual)) assert.deepEqual(p[k], v, k);
+  assert.deepEqual(p.opcoes, { ...opcoes, tutorial: ['ovo', 'bebe', 'novato'] }, 'quem já jogava não vê o tutorial');
   assert.deepEqual([p.versao, p.variante, p.memorias], [3, 'comum', []]);
   assert.equal(partida(PD.avancar(p, agora)), undefined);
   assert.deepEqual([p.id, p.apelido], ['trovanor', 'Zeus']);
@@ -303,4 +305,31 @@ test('a previsão não revela a nova forma', () => {
 test('renascer leva moedas, itens e cenários, mas não o apelido', () => {
   const n = PD.renascer(pet('solarion', { apelido: 'Sol', moedas: 99, mochila: { bola: 2 }, cenarios: ['campo', 'praia'], cenario: 'praia' }), DIA);
   assert.deepEqual([n.apelido, n.moedas, n.mochila, n.cenario], ['', 99, { bola: 2 }, 'praia']);
+});
+
+test('um presente por dia, em ciclo, sem perder o lugar ao faltar', () => {
+  const p = pet('brasalto', { moedas: 0 }), dia = (n) => DIA + n * 24 * 60 * MIN;
+  assert.ok(PD.pegarPresente(p, DIA).ok);
+  assert.equal(PD.pegarPresente(p, DIA + 60 * MIN).ok, false);
+  assert.equal(p.moedas, 15);
+  PD.pegarPresente(p, dia(5));
+  assert.deepEqual(p.mochila, { fruta: 1 });
+  for (let n = 6; n < 11; n++) PD.pegarPresente(p, dia(n));
+  assert.deepEqual([p.mochila.prisma, p.presente.passo], [1, 0]);
+});
+
+test('conquistas pagam uma vez e somam as gerações', () => {
+  const p = pet('solarion', { moedas: 0, totalVitorias: 20, treinos: 9, dex: ['ovo', 'fagulim', 'solarion'] });
+  assert.deepEqual(PD.novasConquistas(p).map((c) => c.nome), ['Olá, mundo', 'Primeira vitória', 'Força suprema']);
+  assert.equal(p.moedas, 80);
+  assert.deepEqual(PD.novasConquistas(p), []);
+  const n = PD.renascer(p, DIA);
+  assert.deepEqual([n.total, n.conquistas], [{ vitorias: 20, treinos: 9 }, p.conquistas]);
+  Object.assign(n, { totalVitorias: 5, treinos: 1 });
+  assert.deepEqual(PD.novasConquistas(n).map((c) => c.nome), ['Lutador', 'Suando a camisa']);
+});
+
+test('as vitórias do Memorial valem para as conquistas de quem atualiza', () => {
+  const p = PD.migrar({ ...structuredClone(SALVO_1_1), memorias: [{ id: 'solarion', vitorias: 7 }, { id: 'gotim', vitorias: 0 }] });
+  assert.equal(p.total.vitorias, 7);
 });

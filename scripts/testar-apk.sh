@@ -38,7 +38,8 @@ abrir() { adb shell am start -W -n $APP/.MainActivity >/dev/null; }
 
 BEBE='Fagulim|Gotim|Nevim' # o ovo sorteia um deles
 chocar() { # quentinho no começo, o ovo choca em 6 minutos
-  abrir; espera 'Toque no ovo'; sleep 2
+  abrir; espera 'Toque no ovo|Vamos lá'; sleep 2
+  if tem 'Vamos lá'; then toca 'Vamos lá'; sleep 1; fi # tutorial, desde a 4.0
   for _ in $(seq 1 4); do adb shell input tap 540 900; sleep 0.5; done
   adiantar 420
   espera Pronto; sleep 5 # o teclado sobe junto com a janela e muda os botões de lugar
@@ -61,17 +62,19 @@ espera "$BEBE"
 foto 2-atualizado
 if tem 'Ativar avisos'; then toca 'Ativar avisos'; toca 'Allow|Permitir'
 else # a versão anterior já tinha oferecido: liga em Ajustes, depois de som e vibração
-  toca Ajustes; toca Ligado 2; toca 'Allow|Permitir'; toca Fechar
+  toca Ajustes; toca Ligado 2; toca 'Allow|Permitir'; sleep 1; adb shell input keyevent BACK; sleep 1
 fi
 espera 'Loja'
 adb shell dumpsys package $APP | grep -q 'POST_NOTIFICATIONS: granted=true' || falhou 'permissão de avisos'
 
 for W in 'Widget do pet' 'Widget com barras'; do
   toca Ajustes; toca "$W"; toca 'Add to home screen|Add automatically|ADD AUTOMATICALLY'; sleep 2
-  abrir; toca Fechar
+  abrir; espera 'Versão '; adb shell input keyevent BACK; sleep 1 # o Fechar pode ficar abaixo da dobra
 done
 foto 3-jogo
 toca Guia; toca 'Tempo de vida e morte'; espera 'imortal'; foto 3-guia; adb shell input keyevent BACK; sleep 1 # o Fechar fica abaixo da dobra
+toca Missões; toca 'Abrir o presente.*'; espera 'Ganhou '; foto 3-missoes; toca 'Conquistas: .*'; espera 'Olá, mundo'; foto 3-conquistas; adb shell input keyevent BACK; sleep 1
+toca Ajustes; toca 'Conta: .*'; espera 'opcional'; foto 3-conta; adb shell input keyevent BACK; sleep 1
 toca Evoluções; espera 'Evoluções: '; foto 3-evolucoes; adb shell input keyevent BACK; sleep 1
 adb shell input keyevent HOME; sleep 3
 foto 4-widgets

@@ -166,6 +166,31 @@
     batalha: { nome: 'Lutar 3 batalhas', meta: 3 },
     vitoria: { nome: 'Vencer 2 batalhas', meta: 2 },
   };
+  // Um por dia em que o jogo é aberto, em ciclo. Faltar um dia não faz perder o lugar.
+  PD.PRESENTES = [{ moedas: 15 }, { item: 'fruta' }, { moedas: 25 }, { item: 'bola' }, { moedas: 35 }, { item: 'banquete' }, { item: 'prisma' }];
+
+  // "valor" diz quanto já foi feito; as vitórias e os treinos somam todas as gerações.
+  const vitorias = (p) => p.total.vitorias + p.totalVitorias, treinos = (p) => p.total.treinos + p.treinos;
+  const chegou = (estagio) => (p) => (p.dex.some((id) => PD.CRIATURAS[id].estagio === estagio) ? 1 : 0);
+  PD.CONQUISTAS = {
+    nascer: { nome: 'Olá, mundo', desc: 'Choque o primeiro ovo', meta: 1, moedas: 10, valor: chegou('bebe') },
+    vencer1: { nome: 'Primeira vitória', desc: 'Vença uma batalha', meta: 1, moedas: 10, valor: vitorias },
+    vencer25: { nome: 'Lutador', desc: 'Vença 25 batalhas', meta: 25, moedas: 40, valor: vitorias },
+    vencer100: { nome: 'Invicto? Quase', desc: 'Vença 100 batalhas', meta: 100, moedas: 120, valor: vitorias },
+    treinar10: { nome: 'Suando a camisa', desc: 'Treine 10 vezes', meta: 10, moedas: 20, valor: treinos },
+    treinar100: { nome: 'Disciplina', desc: 'Treine 100 vezes', meta: 100, moedas: 100, valor: treinos },
+    campeao: { nome: 'Gente grande', desc: 'Chegue a um Campeão', meta: 1, moedas: 30, valor: chegou('campeao') },
+    supremo: { nome: 'Força suprema', desc: 'Chegue a um Supremo', meta: 1, moedas: 60, valor: chegou('supremo') },
+    lendario: { nome: 'Lenda viva', desc: 'Chegue a um Lendário', meta: 1, moedas: 150, valor: chegou('lendario') },
+    formas10: { nome: 'Explorador', desc: 'Descubra 10 formas', meta: 10, moedas: 40, valor: (p) => p.dex.length },
+    formas20: { nome: 'Pesquisador', desc: 'Descubra 20 formas', meta: 20, moedas: 80, valor: (p) => p.dex.length },
+    formasTodas: { nome: 'Mapa completo', desc: 'Descubra todas as formas', meta: Object.keys(PD.CRIATURAS).length, moedas: 300, valor: (p) => p.dex.length },
+    cor1: { nome: 'Cor rara', desc: 'Tenha um pet de variante', meta: 1, moedas: 30, valor: (p) => p.dexVariantes.length },
+    geracao3: { nome: 'Em família', desc: 'Chegue à 3ª geração', meta: 3, moedas: 40, valor: (p) => p.geracao },
+    heranca10: { nome: 'Boa herança', desc: 'Tenha um pet com herança +10', meta: 10, moedas: 80, valor: (p) => p.heranca },
+    cenarios: { nome: 'Viajante', desc: 'Tenha todos os cenários', meta: Object.keys(PD.CENARIOS).length, moedas: 60, valor: (p) => p.cenarios.length },
+  };
+
   PD.PREMIO_MISSAO = 15;
   PD.PREMIO_VITORIA = { novato: 10, campeao: 18, supremo: 28, lendario: 40 };
 })((globalThis.PD ??= {}));

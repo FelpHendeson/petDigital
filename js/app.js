@@ -8,7 +8,7 @@
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let pet = carregar();
-  let modo = 'casa'; // casa | treino | batalha | evolucao
+  let modo = 'casa'; // casa | treino | batalha | evolucao | nuvem (buscando o jogo salvo)
   const MEIO = (L - T) / 2;
   let x = MEIO, destino = MEIO, virado = false;
   let anim = null; // { tipo, ini, dur, ... }
@@ -23,7 +23,9 @@
     } catch { /* sem jogo salvo legível: começa um novo */ }
     return PD.novoPet(Date.now());
   }
-  function salvar() {
+  // "jogou" é falso quando só o tempo passou, sem o jogador fazer nada.
+  function salvar(jogou = true) {
+    if (jogou) PD.nuvem.jogou();
     try { localStorage.setItem(CHAVE, JSON.stringify(pet)); } catch { /* armazenamento bloqueado */ }
     aSincronizar = true;
   }
@@ -75,7 +77,7 @@
     ['carne', 'Carne', () => comer('carne')], ['doce', 'Doce', () => comer('doce')],
     ['limpar', 'Limpar', () => agir(PD.limpar(pet), 'feliz', 'limpar')], ['remedio', 'Remédio', () => agir(PD.medicar(pet), 'feliz')],
     ['treino', 'Treinar', iniciarTreino], ['batalha', 'Batalhar', iniciarBatalha],
-    ['missoes', 'Missões', abrirMissoes], ['loja', 'Loja', abrirLoja],
+    ['missoes', 'Missões', () => abrirMissoes()], ['loja', 'Loja', abrirLoja],
     ['mochila', 'Mochila', abrirMochila], ['album', 'Evoluções', () => abrirMapa()],
     ['ficha', 'Ficha', abrirFicha], ['ajustes', 'Ajustes', abrirAjustes],
   ];
@@ -155,6 +157,8 @@
     botoes.doce.classList.toggle('pede', vivo && pet.animo === 0 && !pet.doente);
     botoes.limpar.classList.toggle('pede', pet.coco >= 3);
     botoes.remedio.classList.toggle('pede', pet.doente);
+    botoes.missoes.classList.toggle('pede', PD.temPresente(pet, Date.now()));
+    botoes.ajustes.classList.toggle('pede', !!versaoNova || !!PD.nuvem.conta()?.expirou);
     if (modo === 'casa' && Date.now() > falaAte) {
       const h = humor();
       if ($('fala').textContent !== h) $('fala').textContent = h;
@@ -214,7 +218,7 @@
     pet = PD.renascer(pet, Date.now(), causa);
     fila = [];
     encerrarMira();
-    salvar();
+    salvar(false);
     som('derrota');
     abrir(`${quem} partiu`, [
       p(causa === 'abandono'
@@ -512,7 +516,10 @@
         'Alguns ovos já nascem com cores raras, que ficam por toda a vida. A cada geração a chance aumenta.',
         ...Object.values(PD.VARIANTES).filter((v) => v.chance).map((v) => `${v.nome} (${Math.round(v.chance * 100)}%): ${v.efeito}`),
         'O Prisma, na Loja, muda a variante.'),
-      topico('Moedas', 'Vêm de vitórias, das três missões do dia e de treinos perfeitos. Na Loja viram itens e cenários.'),
+      topico('Moedas e prêmios', 'Vêm de vitórias, das três missões do dia, de treinos perfeitos, do presente do dia e das conquistas. Na Loja viram itens e cenários.',
+        'O presente fica em Missões, um por dia, e melhora a cada um até o sétimo. Faltar um dia não perde o lugar.'),
+      topico('Conta e nuvem', 'A conta é opcional e fica em Ajustes. Com ela, o jogo é salvo na nuvem enquanto você joga e ao sair.',
+        'Em outro celular, entre com a mesma conta para continuar com o mesmo pet. Se os dois tiverem jogos diferentes, você escolhe qual fica.'),
     ];
     abrir('Guia', [...partes, fechar('Fechar')], 'guia');
   }
@@ -569,11 +576,143 @@
       return b;
     }));
   }
+  // ---------- conta e nuvem ----------
+  let versaoNova = null, escolhendo = false, chegou = null, subindo = false, ultimaSubida = 0, nuvemParada = false;
+  const ERROS = { rede: 'Sem internet agora. Tente de novo daqui a pouco.', sessao: 'O acesso venceu. Entre de novo na conta.', servidor: 'O servidor não respondeu direito. Tente mais tarde.' };
+  const quando = (t) => (Date.now() - t < 60000 ? 'agora há pouco' : `há ${duracao((Date.now() - t) / 60000)}`);
+
+  function abrirConta(recado) {
+    const c = PD.nuvem.conta(), partes = [];
+    if (typeof recado === 'string') partes.push(p(recado));
+    if (c && !c.expirou) {
+      partes.push(p(`Você entrou como ${c.email}.`),
+        p(nuvemParada ? 'O jogo da nuvem é de uma versão mais nova. Atualize o app para voltar a salvar.' : c.salvoEm ? `Salvo na nuvem ${quando(c.salvoEm)}.` : 'Ainda não salvou na nuvem.'),
+        el('div', { className: 'linha' }, opcao('Salvar agora', async () => { const erro = await subir(true); if (janela === 'conta') abrirConta(erro ? ERROS[erro] : undefined); }), opcao('Sair', confirmarSaida)),
+        opcao('Excluir conta', confirmarExclusao));
+    } else {
+      partes.push(p(c ? 'O acesso venceu. Entre de novo para continuar salvando na nuvem.' : 'Com uma conta, o pet fica salvo na nuvem. Se você perder ou trocar o celular, é só entrar de novo.'),
+        p('A conta é opcional: sem ela o jogo funciona igual, só neste aparelho.'));
+      partes.push(PD.aparelho.temGoogle ? opcao('Entrar com Google', entrarGoogle) : p('O login está disponível no app Android.'));
+    }
+    abrir('Conta', [...partes, fechar('Fechar')], 'conta');
+  }
+  function entrarGoogle() {
+    abrir('Conta', [p('Abrindo o Google...'), fechar('Fechar')], 'conta');
+    PD.aparelho.entrarGoogle();
+  }
+  // Chamados pelo Android com a resposta do Google.
+  PD.googleEntrou = async (token, nonce) => {
+    abrir('Conta', [p('Entrando...')], 'conta');
+    try {
+      await PD.nuvem.entrar(token, nonce, !PD.jogoNovo(pet));
+      nuvemParada = false;
+      receber(await PD.nuvem.ler());
+      if (chegou) return $('janela').close(); // o relógio mostra o que veio
+      const erro = await subir(true);
+      abrirConta(erro ? ERROS[erro] : 'Pronto! Seu pet está na nuvem.');
+    } catch (e) { abrirConta(ERROS[e.tipo] ?? ERROS.servidor); }
+  };
+  PD.googleFalhou = (motivo) => {
+    if (motivo === 'cancelou') return $('janela').close();
+    abrirConta(motivo === 'semconta' ? 'Nenhuma conta Google neste aparelho. Adicione uma nas configurações do Android.' : 'O Google não respondeu. Tente de novo.');
+  };
+  function confirmarSaida() {
+    abrir('Sair da conta?', [p('O pet continua neste celular, mas deixa de ser salvo na nuvem. O que já foi salvo fica guardado na sua conta.'),
+      opcao('Sair', async () => { await subir(true); await PD.nuvem.sair(); nuvemParada = false; abrirConta(); }), fechar('Continuar na conta')], 'conta');
+  }
+  function confirmarExclusao() {
+    abrir('Excluir a conta?', [p('A conta e o jogo salvo na nuvem são apagados de vez. O pet que está neste celular continua aqui.'),
+      opcao('Excluir de vez', async () => {
+        try { await PD.nuvem.excluir(); abrirConta('Conta excluída.'); } catch (e) { abrirConta(ERROS[e.tipo]); }
+      }), fechar('Não excluir')], 'conta');
+  }
+
+  // Decide o que fazer com o jogo que está na nuvem. O que precisa trocar o pet espera em "chegou" até a tela ficar livre.
+  function receber(linha) {
+    const acao = PD.nuvem.comparar(linha, PD.jogoNovo(pet));
+    nuvemParada = acao === 'atualizar';
+    chegou = acao === 'adotar' || acao === 'perguntar' ? { linha, acao } : null;
+  }
+  // Devolve o tipo do erro, se houver.
+  async function subir(ja) {
+    const c = PD.nuvem.conta();
+    if (!c || c.expirou || subindo || chegou || nuvemParada || modo === 'nuvem' || (!ja && Date.now() - ultimaSubida < 120000)) return c?.expirou ? 'sessao' : undefined;
+    subindo = true;
+    ultimaSubida = Date.now();
+    try {
+      if (!await PD.nuvem.gravar(pet, ja)) receber(await PD.nuvem.ler());
+    } catch (e) { return e.tipo ?? 'servidor'; } finally { subindo = false; }
+  }
+  // Ao abrir ou voltar ao jogo, confere a nuvem antes de deixar o tempo correr: outro aparelho pode ter continuado.
+  async function buscar() {
+    const c = PD.nuvem.conta();
+    if (!c || c.expirou || modo !== 'casa' || anim || subindo || $('janela').open) return;
+    modo = 'nuvem';
+    falar('Procurando seu pet na nuvem...', 9000);
+    const demora = new Promise((_, erro) => setTimeout(erro, 4000, { tipo: 'rede' }));
+    try { receber(await Promise.race([PD.nuvem.ler(), demora])); } catch { /* sem nuvem agora: segue com o que está no aparelho */ }
+    modo = 'casa';
+    falaAte = 0;
+  }
+  function adotar({ pet: veio, ...linha }) {
+    const { gravacao, ...salvo } = veio;
+    const novo = PD.migrar(salvo);
+    if (!novo) { chegou = null; nuvemParada = true; return; } // ilegível: não troca nem apaga
+    pet = novo;
+    fila = [];
+    PD.nuvem.aceitar(linha);
+    chegou = null;
+    salvar(false);
+    falar(`${nome()} voltou da nuvem!`, 6000);
+    som('feliz');
+  }
+  function perguntarQual({ linha }) {
+    escolhendo = true;
+    const cartao = (q) => el('div', { className: 'detalhe' }, retrato(q.id, true, q.variante), el('div', {}, el('h2', {}, PD.nomeDe(q)),
+      p(`${PD.ESTAGIOS[PD.CRIATURAS[q.id].estagio].nome}, geração ${q.geracao}, ${q.moedas} moedas`)));
+    const daNuvem = PD.migrar(structuredClone(linha.pet));
+    if (!daNuvem) { escolhendo = false; chegou = null; nuvemParada = true; return; }
+    const escolher = (fazer) => () => { escolhendo = false; fazer(); $('janela').close(); };
+    abrir('Qual jogo continuar?', [
+      p('Este celular e a nuvem têm jogos diferentes. O que você não escolher é apagado de vez.'),
+      el('h3', {}, 'Neste celular'), cartao(pet), opcao(`Ficar com ${nome()} deste celular`, escolher(() => {
+        PD.nuvem.aceitar(linha, true); chegou = null; subir(true);
+      })),
+      el('h3', {}, `Na nuvem, salvo ${quando(Date.parse(linha.salvo_em))}`), cartao(daNuvem), opcao(`Ficar com ${PD.nomeDe(daNuvem)} da nuvem`, escolher(() => adotar(linha))),
+    ], 'escolha');
+  }
+  $('janela').addEventListener('cancel', (e) => { if (escolhendo) e.preventDefault(); });
+  $('janela').addEventListener('close', () => { escolhendo = false; }); // se o navegador fechar mesmo assim, o relógio pergunta de novo
+
+  async function procurarVersao() {
+    versaoNova = await PD.procurarVersao(PD.aparelho.versao) ?? versaoNova;
+    if (versaoNova && modo === 'casa') falar(`Saiu a versão ${versaoNova.versao}! Baixe em Ajustes.`, 6000);
+  }
+
+  // ---------- tutorial ----------
+  const TUTORIAL = {
+    ovo: () => ['Bem-vindo!', [p('Este ovo é seu. Toque nele de vez em quando para mantê-lo quentinho: em uns 5 minutos ele choca, e o bebê é surpresa.'),
+      p('O tempo passa mesmo com o jogo fechado.'), fechar('Vamos lá'), ...(PD.aparelho.temGoogle && !PD.nuvem.conta() ? [opcao('Já tenho uma conta', entrarGoogle)] : [])]],
+    bebe: () => [`Cuide de ${nome()}`, [p('Carne enche a fome e doce melhora o ânimo. Limpe a sujeira quando ela juntar. Barra vazia por muito tempo conta como descuido e muda a evolução.'),
+      p('Como bebê ele tem fome depressa, mas em 10 minutos já evolui. O que ele mais comer ajuda a escolher a próxima forma.'), p('Todo dia tem um presente e três missões em Missões. O botão "?" explica o resto.'), fechar('Entendi')]],
+    novato: () => ['Hora de treinar e lutar', [p('Agora ele pode treinar, para ganhar poder, e batalhar, para ganhar moedas. Cada um gasta 1 de energia, que volta com o tempo.'),
+      p('Na batalha, golpes gastam carga e o elemento faz diferença. Em Ficha você vê o que falta para cada evolução.'), fechar('Entendi')]],
+  };
+  function mostrarTutorial() {
+    const { estagio } = PD.CRIATURAS[pet.id], passo = TUTORIAL[estagio] ? estagio : 'novato', vistos = pet.opcoes.tutorial;
+    if (vistos.includes(passo)) return;
+    vistos.push(passo);
+    salvar(false);
+    abrir(...TUTORIAL[passo]());
+  }
+
   function abrirAjustes() {
-    const o = pet.opcoes, simNao = [[true, 'Ligado'], [false, 'Desligado']];
+    const o = pet.opcoes, c = PD.nuvem.conta(), simNao = [[true, 'Ligado'], [false, 'Desligado']];
     const linha = (titulo, ...resto) => el('div', { style: 'display:grid;gap:8px' }, el('b', {}, titulo), ...resto);
     const trocar = (k) => (v) => { o[k] = v; salvar(); if (v) { som('feliz'); vibrar(60); } abrirAjustes(); };
     const partes = [
+      ...(versaoNova ? [opcao(`Baixar a versão ${versaoNova.versao}`, () => PD.aparelho.baixar(versaoNova.link))] : []),
+      opcao(c ? (c.expirou ? 'Conta: entrar de novo' : 'Conta e nuvem') : 'Conta: salvar na nuvem', () => abrirConta()),
       linha('Som', escolha(simNao, o.som, trocar('som'))),
       linha('Vibração', escolha(simNao, o.vibrar, trocar('vibrar'))),
     ];
@@ -581,16 +720,40 @@
     if (PD.aparelho.podeFixarWidget()) partes.push(linha('Tela inicial', ...botoesWidget()));
     partes.push(linha('Ritmo do tempo', p('No Clássico a criação leva dias. No Rápido o tempo corre 12 vezes mais, e a fome também.'),
       escolha([[1, 'Clássico'], [12, 'Rápido']], pet.velocidade, (v) => { pet.velocidade = v; pet.relogio = Date.now(); salvar(); abrirAjustes(); })));
+    if (PD.aparelho.versao) partes.push(p(`Versão ${PD.aparelho.versao}`));
     abrir('Ajustes', [...partes, fechar('Fechar')], 'ajustes');
   }
 
-  function abrirMissoes() {
+  const descrever = ({ item, moedas }) => (item ? PD.ITENS[item].nome : `${moedas} moedas`);
+  function abrirMissoes(recado) {
     const lista = PD.missoesDoDia(pet, Date.now()).map((m) => {
       const { nome: titulo, meta } = PD.MISSOES[m.id], feita = m.feito >= meta;
       return el('li', { className: feita ? 'sem-icone feita' : 'sem-icone' }, el('b', {}, titulo), el('span', {}, feita ? 'Feita!' : `${m.feito} de ${meta}`));
     });
-    salvar();
-    abrir('Missões de hoje', [p(`Cada uma vale ${PD.PREMIO_MISSAO} moedas. Amanhã chegam outras três.`), el('ul', { className: 'lista' }, ...lista), fechar('Fechar')]);
+    salvar(false);
+    const tem = PD.temPresente(pet, Date.now()), brinde = PD.PRESENTES[pet.presente.passo];
+    abrir('Missões de hoje', [
+      el('h3', {}, 'Presente do dia'),
+      ...(typeof recado === 'string' ? [p(recado)] : []),
+      tem ? opcao(`Abrir o presente: ${descrever(brinde)}`, () => ficou(PD.pegarPresente(pet, Date.now()), abrirMissoes)) : p(`Amanhã tem ${descrever(brinde)}.`),
+      el('h3', {}, 'Missões'), p(`Cada uma vale ${PD.PREMIO_MISSAO} moedas. Amanhã chegam outras três.`), el('ul', { className: 'lista' }, ...lista),
+      opcao(`Conquistas: ${pet.conquistas.length} de ${Object.keys(PD.CONQUISTAS).length}`, abrirConquistas), fechar('Fechar')], 'missoes');
+  }
+  function abrirConquistas() {
+    const itens = Object.entries(PD.CONQUISTAS).map(([id, c]) => {
+      const feita = pet.conquistas.includes(id);
+      return el('li', { className: feita ? 'sem-icone feita' : 'sem-icone' }, el('div', {}, el('b', {}, c.nome), el('small', {}, `${c.desc}. Vale ${c.moedas} moedas.`)),
+        el('span', {}, feita ? 'Feita!' : `${Math.min(c.valor(pet), c.meta)} de ${c.meta}`));
+    });
+    abrir('Conquistas', [p('Contam todas as gerações e pagam na hora.'), el('ul', { className: 'lista' }, ...itens), opcao('Voltar às missões', () => abrirMissoes()), fechar('Fechar')]);
+  }
+  function conferirConquistas() {
+    const novas = PD.novasConquistas(pet);
+    if (!novas.length) return;
+    const premio = novas.reduce((s, c) => s + c.moedas, 0);
+    falar(`${novas.length === 1 ? `Conquista: ${novas[0].nome}!` : `${novas.length} conquistas de uma vez!`} +${premio} moedas.`, 6000);
+    som('moeda'); vibrar(60);
+    salvar(false);
   }
 
   function abrirLoja(recado) {
@@ -619,7 +782,7 @@
 
   // Botão voltar do Android: devolve true se havia algo para fechar.
   PD.voltar = () => {
-    if (!$('janela').open) return false;
+    if (!$('janela').open || escolhendo) return false; // na escolha do jogo, voltar sai do app
     $('janela').close();
     return true;
   };
@@ -779,7 +942,9 @@
 
   let parado = false;
   function relogio() {
-    if (parado) return;
+    if (parado || escolhendo) return;
+    const livre = modo === 'casa' && !anim && !$('janela').open;
+    if (chegou && livre) { if (chegou.acao === 'adotar') adotar(chegou.linha); else return perguntarQual(chegou); }
     // Durante uma luta ou treino o tempo espera: é compensado na volta.
     if (modo === 'casa' && !anim) {
       const fora = Date.now() - pet.relogio > 10 * 60000;
@@ -787,22 +952,41 @@
       if (eventos.at(-1)?.tipo !== 'partiu') PD.visitar(pet, Date.now());
       tratar(eventos);
       if (fora && eventos.some((e) => e.tipo === 'descuido')) falar('Ele sentiu sua falta e passou aperto.', 6000);
-      if (eventos.length) salvar();
+      if (eventos.length) salvar(false);
       proximaEvolucao();
+      if (livre && modo === 'casa' && !fila.length && !$('janela').open) {
+        if (Date.now() > falaAte) conferirConquistas();
+        mostrarTutorial();
+      }
     }
     pintarPainel();
   }
   // Fora da tela o jogo para e vale a previsão entregue ao Android. Se ele seguisse rodando,
   // refaria a previsão a cada instante e engoliria os avisos. A ausência é compensada na volta.
-  PD.pausar = () => { if (parado) return; salvar(); PD.sincronizar(); parado = true; };
-  PD.retomar = () => { parado = false; relogio(); };
+  let saiuEm = 0;
+  PD.pausar = () => { if (parado) return; salvar(false); PD.sincronizar(); subir(true); parado = true; saiuEm = Date.now(); };
+  PD.retomar = async () => {
+    const volta = parado;
+    parado = false;
+    if (volta && Date.now() - saiuEm > 60000) {
+      await buscar();
+      if (parado) return; // saiu de novo enquanto procurava
+      if (Date.now() - saiuEm > 6 * 3600000) procurarVersao();
+    }
+    relogio();
+  };
   document.addEventListener('visibilitychange', () => (document.hidden ? PD.pausar() : PD.retomar()));
-  setInterval(() => parado || salvar(), 15000);
+  setInterval(() => parado || salvar(false), 15000);
+  setInterval(() => parado || subir(), 10000);
   setInterval(relogio, 500);
   setInterval(() => parado || PD.sincronizar(), 5000);
-  PD.carregarSprites().then(() => {
-    relogio(); salvar(); PD.sincronizar();
+  PD.carregarSprites().then(async () => {
+    requestAnimationFrame(quadro);
+    pintarPainel();
+    await buscar();
+    relogio(); salvar(false); PD.sincronizar();
+    procurarVersao();
     // Quem atualizou com o pet já nascido também recebe a oferta de avisos.
     if (PD.aparelho.existe && pet.id !== 'ovo' && !pet.opcoes.avisos && !pet.opcoes.perguntou && !$('janela').open) oferecerAvisos();
-    requestAnimationFrame(quadro); });
+  });
 })((globalThis.PD ??= {}));

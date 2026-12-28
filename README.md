@@ -1,10 +1,12 @@
 # petDigital
 
-Pet virtual de bolso com criaturas originais, no espírito dos bichinhos de monstro digital dos anos 90. Choque o ovo, alimente, limpe, treine, batalhe e descubra as 36 formas. Roda como app Android, sem internet, e também em qualquer navegador.
+Pet virtual de bolso com criaturas originais, no espírito dos bichinhos de monstro digital dos anos 90. Choque o ovo, alimente, limpe, treine, batalhe e descubra as 36 formas. Roda como app Android e também em qualquer navegador. Funciona sem internet; a conta, opcional, salva o pet na nuvem.
 
 ## Instalar no Android
 
 Abra a [última release](https://github.com/FelpHendeson/petDigital/releases/latest) no celular, baixe o `petdigital.apk` e instale (o Android pede para permitir a instalação por essa fonte). Instalar por cima da versão anterior mantém o pet.
+
+Quando sai uma versão nova, o app avisa e o botão de baixar aparece em Ajustes.
 
 O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cada execução do fluxo **APK**, na aba Actions, também gera um, para testar antes de publicar.
 
@@ -19,6 +21,8 @@ O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cad
 - **Guia**: o botão "?" explica tudo com os números de verdade.
 - **Sono**: das 22h às 7h, pelo relógio do aparelho, a fome para e a energia volta.
 - **Moedas**: vêm de batalhas, treinos perfeitos e das três missões do dia. Na Loja viram itens e cenários.
+- **Prêmios**: um presente por dia, em Missões, e 16 conquistas que somam todas as gerações.
+- **Conta e nuvem**: em Ajustes, entre com o Google para salvar o pet na nuvem e continuar em outro celular.
 - **Avisos e widgets**: em Ajustes, ligue as notificações e coloque o pet na tela inicial.
 - **Ritmo**: em Ajustes, o modo Rápido faz o tempo correr 12 vezes mais.
 
@@ -38,8 +42,17 @@ O tempo passa também com o app fechado.
 - `js/sprites.js`: carregamento dos desenhos
 - `js/app.js`: tela e animação
 - `js/som.js`: efeitos sonoros
+- `js/nuvem.js`: conta, jogo salvo na nuvem e aviso de versão nova
 - `js/aparelho.js`: ponte com o Android
 - `android/`: app que abre o jogo, com os widgets e as notificações. O jogo calcula a previsão do pet (`PD.prever`) e o Android só a exibe, então as regras existem em um lugar só
+
+### Conta e nuvem
+
+O servidor é um projeto Supabase. `supabase/migrations/` guarda a estrutura do banco: uma tabela com um jogo por conta, em que cada pessoa só lê e grava o próprio. A chave em `js/nuvem.js` é pública, feita para ir dentro do app; a chave secreta nunca entra no repositório.
+
+- **Gravação**: a cada 2 minutos de jogo e ao sair. O app só grava por cima da revisão que conhece.
+- **Conflito**: se outro aparelho salvou e aqui ninguém jogou desde a última gravação, vale o da nuvem. Se houve jogo nos dois, o jogador escolhe.
+- **Login**: o Android entrega um token do Google e o Supabase o troca por uma sessão. `PD.GOOGLE_ID` é o ID do cliente "Web" no Google Cloud; o cliente "Android" usa o pacote `br.felphendeson.petdigital` e o SHA-1 de `debug.keystore`.
 
 ### Sprites
 
