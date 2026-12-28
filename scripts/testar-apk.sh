@@ -7,11 +7,12 @@ XML=/tmp/tela.xml
 ler() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml >$XML 2>/dev/null || true; }
 foto() { adb exec-out screencap -p >"tela-$1.png"; }
 falhou() {
-  echo "FALHOU: $1"; foto erro; head -c 5000 $XML; echo
+  echo "FALHOU: $1"; foto erro
+  grep -oE '(text|content-desc)="[^"]+"' $XML || true
   adb logcat -d -s chromium AndroidRuntime AppWidgetServiceImpl | tail -40
   exit 1
 }
-tem() { ler; grep -qE "$1" $XML; }
+tem() { ler; grep -qiE "$1" $XML; }
 espera() { for _ in $(seq 1 30); do if tem "$1"; then echo "ok: $1"; return; fi; sleep 1; done; falhou "não apareceu: $1"; }
 # Toca no centro do elemento cujo texto ou descrição casa com a expressão.
 toca() {
@@ -19,7 +20,7 @@ toca() {
   read -r X Y < <(python3 -I - "$1" $XML <<'PY'
 import re, sys
 for no in re.findall(r'<node [^>]*>', open(sys.argv[2], encoding='utf8').read()):
-    if re.search(r'(?:text|content-desc)="(?:%s)"' % sys.argv[1], no):
+    if re.search(r'(?:text|content-desc)="(?:%s)"' % sys.argv[1], no, re.I):
         a, b, c, d = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', no).groups())
         print((a + c) // 2, (b + d) // 2); break
 PY
