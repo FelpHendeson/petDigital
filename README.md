@@ -12,7 +12,9 @@ Cada execução do fluxo **APK**, na aba Actions, gera o arquivo `petdigital-apk
 - **Cuidados**: barras zeradas por 20 minutos contam como descuido. Doença sem remédio por 48 horas acordado faz o pet partir.
 - **Batalha**: fogo vence planta, planta vence raio, raio vence fogo. Quanto mais perto do centro da barra, mais forte o golpe.
 - **Sono**: das 22h às 7h, pelo relógio do aparelho, a fome para e a energia volta.
-- **Ritmo**: na Ficha, o modo Rápido faz o tempo correr 12 vezes mais.
+- **Moedas**: vêm de batalhas, treinos perfeitos e das três missões do dia. Na Loja viram itens e cenários.
+- **Avisos e widgets**: em Ajustes, ligue as notificações e coloque o pet na tela inicial.
+- **Ritmo**: em Ajustes, o modo Rápido faz o tempo correr 12 vezes mais.
 
 O tempo passa também com o app fechado, até no máximo 7 dias por ausência.
 
@@ -29,6 +31,9 @@ O tempo passa também com o app fechado, até no máximo 7 dias por ausência.
 - `js/engine.js`: regras do jogo, sem tela
 - `js/sprites.js`: carregamento dos desenhos
 - `js/app.js`: tela e animação
+- `js/som.js`: efeitos sonoros
+- `js/aparelho.js`: ponte com o Android
+- `android/`: app que abre o jogo, com os widgets e as notificações. O jogo calcula a previsão do pet (`PD.prever`) e o Android só a exibe, então as regras existem em um lugar só
 
 ### Sprites
 

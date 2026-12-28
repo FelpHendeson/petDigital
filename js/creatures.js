@@ -32,6 +32,35 @@
     eclipsor: { nome: 'Eclipsor', estagio: 'supremo', elemento: 'sombra', base: 95, golpe: 'Noite Total', dica: 'Lodaço que vence 10 batalhas e dá a volta por cima.' },
   };
 
+  // Usados pela Mochila. "usar" altera o pet e devolve false quando não faria efeito.
+  PD.ITENS = {
+    fruta: { nome: 'Fruta elétrica', preco: 15, efeito: 'Energia +3', usar: (p) => p.energia < PD.MAX_ENERGIA && ((p.energia = Math.min(PD.MAX_ENERGIA, p.energia + 3)), true) },
+    bola: { nome: 'Bola', preco: 20, efeito: 'Ânimo +2, sem doce', usar: (p) => p.animo < PD.MAX && ((p.animo = Math.min(PD.MAX, p.animo + 2)), (p.minTriste = p.cAnimo = 0), true) },
+    banquete: { nome: 'Banquete', preco: 30, efeito: 'Enche fome e ânimo', usar: (p) => (p.fome < PD.MAX || p.animo < PD.MAX) && ((p.fome = p.animo = PD.MAX), (p.minFome = p.minTriste = p.cFome = p.cAnimo = 0), true) },
+    amuleto: { nome: 'Amuleto', preco: 45, efeito: 'Mais vida na próxima batalha', usar: (p) => !p.amuleto && (p.amuleto = true) },
+    elixir: { nome: 'Elixir', preco: 60, efeito: 'Apaga um descuido', usar: (p) => p.erros > 0 && (p.erros--, true) },
+  };
+
+  PD.CENARIOS = {
+    campo: { nome: 'Campo', preco: 0 },
+    praia: { nome: 'Praia', preco: 80 },
+    vulcao: { nome: 'Vulcão', preco: 120 },
+    espaco: { nome: 'Espaço', preco: 200 },
+  };
+
+  // Três destas são sorteadas a cada dia.
+  PD.MISSOES = {
+    carne: { nome: 'Dar 4 carnes', meta: 4 },
+    carinho: { nome: 'Fazer carinho 5 vezes', meta: 5 },
+    limpar: { nome: 'Limpar a sujeira 2 vezes', meta: 2 },
+    treino: { nome: 'Treinar 3 vezes', meta: 3 },
+    mosca: { nome: 'Acertar os 3 golpes de um treino', meta: 1 },
+    batalha: { nome: 'Lutar 3 batalhas', meta: 3 },
+    vitoria: { nome: 'Vencer 2 batalhas', meta: 2 },
+  };
+  PD.PREMIO_MISSAO = 15;
+  PD.PREMIO_VITORIA = { novato: 10, campeao: 18, supremo: 28 };
+
   const bemCuidado = (p) => p.vitorias >= 5 && p.erros <= 3;
 
   // Recebe o pet e devolve o id da próxima forma, ou null se ainda não puder evoluir.

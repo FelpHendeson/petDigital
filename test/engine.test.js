@@ -105,3 +105,75 @@ test('renascer mantém o álbum e deixa herança', () => {
   assert.deepEqual([n.id, n.geracao, n.heranca], ['ovo', 2, 6]);
   assert.ok(n.dex.includes('solarion'));
 });
+
+// Jogo salvo exatamente como a versão 1.1 gravava.
+const SALVO_1_1 = {
+  versao: 1, id: 'brasalto', relogio: DIA, nascidoEm: DIA - 5 * MIN, idade: 300, fome: 3, animo: 2, energia: 4, coco: 1,
+  doente: false, minDoente: 0, minFome: 0, minTriste: 0, minSujo: 0, cFome: 5, cAnimo: 5, cCoco: 5, cEnergia: 5, cDoce: 5,
+  docesSeguidos: 1, erros: 1, vitorias: 4, carne: 2, doce: 1, poder: 12, treinos: 6, totalVitorias: 4, totalBatalhas: 7,
+  acordadoAte: 0, geracao: 2, heranca: 3, velocidade: 1, dex: ['ovo', 'gotim', 'brasalto'],
+};
+
+test('jogo da versão 1.1 continua igual, com as novidades', () => {
+  const p = PD.migrar(structuredClone(SALVO_1_1));
+  for (const [k, v] of Object.entries(SALVO_1_1)) if (k !== 'versao') assert.deepEqual(p[k], v, k);
+  assert.equal(p.versao, 2);
+  assert.equal(p.moedas, 70);
+  assert.equal(PD.nomeDe(p), 'Brasalto');
+  p.moedas = 5;
+  assert.equal(PD.migrar(p).moedas, 5);
+  assert.equal(PD.migrar({ versao: 1, id: 'nada' }), null);
+  assert.equal(PD.migrar(null), null);
+});
+
+test('loja, mochila e cenários', () => {
+  const p = pet('brasalto', { moedas: 40, energia: 1 });
+  assert.equal(PD.comprar(p, 'item', 'elixir').ok, false);
+  assert.ok(PD.comprar(p, 'item', 'fruta').ok);
+  assert.ok(PD.usarItem(p, 'fruta').ok);
+  assert.deepEqual([p.moedas, p.energia, p.mochila], [25, 4, {}]);
+  assert.equal(PD.usarItem(p, 'fruta').ok, false);
+  p.mochila.elixir = 1;
+  assert.equal(PD.usarItem(p, 'elixir').ok, false);
+  assert.equal(p.mochila.elixir, 1);
+  p.moedas = 80;
+  PD.comprar(p, 'cenario', 'praia');
+  PD.comprar(p, 'cenario', 'campo');
+  assert.deepEqual([p.moedas, p.cenario, p.cenarios], [0, 'campo', ['campo', 'praia']]);
+});
+
+test('missões pagam uma vez e mudam no dia seguinte', () => {
+  const p = pet('brasalto', { moedas: 0 });
+  const lista = PD.missoesDoDia(p, DIA, () => 0);
+  assert.deepEqual(lista.map((m) => m.id), ['carne', 'carinho', 'limpar']);
+  assert.deepEqual(PD.contar(p, 'limpar', DIA), []);
+  assert.equal(PD.contar(p, 'limpar', DIA).length, 1);
+  assert.deepEqual(PD.contar(p, 'limpar', DIA), []);
+  assert.equal(p.moedas, 15);
+  assert.ok(PD.missoesDoDia(p, DIA + 24 * 60 * MIN).every((m) => m.feito === 0));
+});
+
+test('a previsão bate com o que acontece e não mexe no pet', () => {
+  const p = pet('brasalto', { cFome: 0 });
+  const copia = structuredClone(p);
+  const linha = PD.prever(p, DIA);
+  assert.deepEqual(p, copia);
+  const fome = linha.find((e) => e.aviso?.includes('morrendo de fome'));
+  assert.equal(fome.t, DIA + 240 * MIN);
+  PD.avancar(p, fome.t);
+  assert.equal(p.fome, 0);
+  assert.ok(linha.every((e, i) => !i || e.t >= linha[i - 1].t));
+  assert.ok(linha.every((e) => !e.aviso || !PD.noite(e.t)), 'ninguém é avisado de madrugada');
+  assert.ok(linha.at(-1).aviso.includes('partiu'));
+});
+
+test('a previsão não revela a nova forma', () => {
+  const linha = PD.prever(pet('gotim', { idade: 5 }), DIA);
+  assert.ok(linha.some((e) => e.aviso?.includes('brilhando')));
+  assert.ok(linha.every((e) => e.id === 'gotim' || e.id === 'ovo'));
+});
+
+test('renascer leva moedas, itens e cenários, mas não o apelido', () => {
+  const n = PD.renascer(pet('solarion', { apelido: 'Sol', moedas: 99, mochila: { bola: 2 }, cenarios: ['campo', 'praia'], cenario: 'praia' }), DIA);
+  assert.deepEqual([n.apelido, n.moedas, n.mochila, n.cenario], ['', 99, { bola: 2 }, 'praia']);
+});
