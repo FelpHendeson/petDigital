@@ -10,5 +10,10 @@
     pedirAvisos: () => ponte?.pedirAvisos(),
     podeFixarWidget: () => !!ponte?.podeFixarWidget(),
     fixarWidget: (tipo) => ponte?.fixarWidget(tipo),
+    versao: ponte?.versao() ?? '',
+    baixar: (link) => ponte?.baixar(link),
+    // A resposta chega em PD.googleEntrou(token, nonce) ou PD.googleFalhou(motivo).
+    temGoogle: !!ponte && !!PD.GOOGLE_ID,
+    entrarGoogle: () => ponte?.entrarGoogle(PD.GOOGLE_ID),
   };
 })((globalThis.PD ??= {}));

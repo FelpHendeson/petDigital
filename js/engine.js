@@ -20,17 +20,25 @@
     memorias: [...(p.memorias ?? [])],
     dexVariantes: [...(p.dexVariantes ?? [])],
     missoes: p.missoes ?? { dia: '', lista: [] },
-    opcoes: { som: true, vibrar: true, avisos: false, ...p.opcoes },
+    presente: p.presente ?? { dia: '', passo: 0 },
+    conquistas: [...(p.conquistas ?? [])],
+    // Vitórias e treinos das gerações passadas. Antes da 4.0 só as vitórias ficavam anotadas, no Memorial.
+    total: p.total ?? { vitorias: (p.memorias ?? []).reduce((s, m) => s + m.vitorias, 0), treinos: 0 },
+    opcoes: { som: true, vibrar: true, avisos: false, tutorial: [], ...p.opcoes },
   });
 
   const NOVIDADES = { variante: 'comum', calor: 1, recupera: 0, sabe: false, minFatal: 0, treinosFase: 0 };
 
+  const VERSAO_SALVO = 3;
   // Traz jogos salvos por versões antigas para o formato atual, sem perder o pet.
   function migrar(p, agora = Date.now()) {
     if (!p || !PD.CRIATURAS[p.id] || !(p.versao >= 1)) return null;
     if (p.versao === 1) p.moedas ??= 30 + p.totalVitorias * 10;
     // O que a versão 3 criou começa do zero: a ausência antes da atualização não conta como abandono.
-    return Object.assign(p, posses(p), { ...NOVIDADES, bebe: sortearBebe(), apelido: '', amuleto: false, visto: agora, ...p, versao: 3 });
+    const jaJogava = !p.opcoes?.tutorial;
+    Object.assign(p, posses(p), { ...NOVIDADES, bebe: sortearBebe(), apelido: '', amuleto: false, visto: agora, ...p, versao: VERSAO_SALVO });
+    if (jaJogava) p.opcoes = { ...p.opcoes, tutorial: ['ovo', 'bebe', 'novato'] }; // quem veio de antes do tutorial não precisa dele
+    return p;
   }
 
   const nomeDe = (p) => p.apelido || PD.CRIATURAS[p.id].nome;
@@ -60,7 +68,7 @@
       variante: sortearVariante(anterior ? anterior.geracao + 1 : 1, rng),
       bebe: sortearBebe(rng),
       apelido: '', amuleto: false,
-      versao: 3, id: 'ovo', relogio: agora, nascidoEm: agora, visto: agora,
+      versao: VERSAO_SALVO, id: 'ovo', relogio: agora, nascidoEm: agora, visto: agora,
       idade: 0, fome: 2, animo: 2, energia: MAX_ENERGIA, coco: 0,
       doente: false, minDoente: 0, minFome: 0, minTriste: 0, minSujo: 0,
       cFome: 0, cAnimo: 0, cCoco: 0, cEnergia: 0, cDoce: 0, docesSeguidos: 0,
@@ -418,6 +426,7 @@
   function renascer(p, agora, causa = 'despedida', rng) {
     if (p.id === 'ovo') return null;
     const novo = novoPet(agora, p, rng);
+    novo.total = { vitorias: p.total.vitorias + p.totalVitorias, treinos: p.total.treinos + p.treinos };
     novo.heranca = causa === 'despedida' ? herancaDe(p) : 0;
     novo.memorias.unshift({ id: p.id, variante: p.variante, nome: nomeDe(p), geracao: p.geracao, dias: Math.floor((agora - p.nascidoEm) / (1440 * MINUTO)), vitorias: p.totalVitorias, causa, quando: agora });
     novo.memorias.length = Math.min(novo.memorias.length, 30);
@@ -468,6 +477,26 @@
     p.moedas += PD.PREMIO_MISSAO;
     return [nome];
   }
+
+  // ---------- presente do dia e conquistas ----------
+  const temPresente = (p, agora) => p.presente.dia !== diaDe(agora);
+  function pegarPresente(p, agora) {
+    if (!temPresente(p, agora)) return nao('O próximo presente chega amanhã.');
+    const { item, moedas } = PD.PRESENTES[p.presente.passo];
+    if (item) p.mochila[item] = (p.mochila[item] ?? 0) + 1; else p.moedas += moedas;
+    p.presente = { dia: diaDe(agora), passo: (p.presente.passo + 1) % PD.PRESENTES.length };
+    return sim(item ? `Ganhou: ${PD.ITENS[item].nome}. Está na Mochila.` : `Ganhou ${moedas} moedas!`);
+  }
+
+  // Marca e paga o que acabou de ser alcançado.
+  function novasConquistas(p) {
+    const novas = Object.entries(PD.CONQUISTAS).filter(([id, c]) => !p.conquistas.includes(id) && c.valor(p) >= c.meta);
+    for (const [id, c] of novas) { p.conquistas.push(id); p.moedas += c.moedas; }
+    return novas.map(([, c]) => c);
+  }
+
+  // Jogo que ainda não tem nada a perder: o primeiro ovo, antes de chocar.
+  const jogoNovo = (p) => p.id === 'ovo' && p.geracao === 1 && p.dex.length === 1;
 
   // ---------- previsão ----------
   function frase(p) {
@@ -537,8 +566,9 @@
   }
 
   Object.assign(PD, {
+    VERSAO_SALVO, temPresente, pegarPresente, novasConquistas, jogoNovo, poderTotal,
     migrar, nomeDe, tempos, visitar, requisitos, rotaAtual, ataques, herancaDe, vantagemElemento, vantagemTipo, CARGA_MAX, comprar, usarItem, missoesDoDia, contar, prever,
-    MAX, MAX_ENERGIA, novoPet, avancar, dormindo, noite, poderTotal, acordar, aquecer,
+    MAX, MAX_ENERGIA, novoPet, avancar, dormindo, noite, acordar, aquecer,
     alimentar, limpar, medicar, podeLutar, treinar, novaBatalha, golpear, renascer, vantagem,
   });
 })((globalThis.PD ??= {}));
