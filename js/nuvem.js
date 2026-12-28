@@ -5,7 +5,7 @@
   const URL_API = 'https://pemqjysoiqqkdlpyqeil.supabase.co';
   const CHAVE_API = 'sb_publishable_3fpk3zvWOST3dM8w-t4pVQ_iEEOpLwy';
   const REPO = 'FelpHendeson/petDigital';
-  PD.GOOGLE_ID = ''; // ID de cliente "Web" do Google Cloud
+  PD.GOOGLE_ID = '429818392088-tpqf2klhch6m1ervdm95hs0bb5fb29qi.apps.googleusercontent.com'; // ID de cliente "Web" do Google Cloud
   const GUARDADO = 'petdigital-conta';
 
   // { id, email, acesso, renovar, expira, revisao, pendente, tentativa, salvoEm, expirou }
