@@ -7,8 +7,8 @@ android {
         applicationId 'br.felphendeson.petdigital'
         minSdk 26
         targetSdk 34
-        versionCode 2
-        versionName '1.1'
+        versionCode 3
+        versionName '2.0'
     }
     // Chave fixa e pública, só para uso pessoal: sem ela, cada compilação teria outra
     // assinatura e o Android não deixaria atualizar o app sem apagar o jogo salvo.
@@ -32,6 +32,7 @@ def copiarJogo = tasks.register('copiarJogo', Copy) {
     def html = rootProject.file('../dist/petdigital.html')
     doFirst { if (!html.exists()) throw new GradleException('Rode "npm run build" na raiz antes de gerar o APK.') }
     from html
+    from(rootProject.file('../assets/sprites')) { into 'sprites' } // para widgets e notificações
     into layout.buildDirectory.dir('jogo')
 }
 tasks.named('preBuild') { dependsOn copiarJogo }

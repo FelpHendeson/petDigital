@@ -12,9 +12,30 @@
   const forma = (p) => PD.CRIATURAS[p.id];
   const estagio = (p) => PD.ESTAGIOS[forma(p).estagio];
 
+  // O que é do jogador, não do pet: passa de uma geração para a outra.
+  const posses = (p = {}) => ({
+    moedas: p.moedas ?? 30,
+    mochila: { ...p.mochila },
+    cenarios: [...(p.cenarios ?? ['campo'])],
+    cenario: p.cenario ?? 'campo',
+    missoes: p.missoes ?? { dia: '', lista: [] },
+    opcoes: { som: true, vibrar: true, avisos: false, ...p.opcoes },
+  });
+
+  // Traz jogos salvos por versões antigas para o formato atual, sem perder o pet.
+  function migrar(p) {
+    if (!p || !PD.CRIATURAS[p.id] || !(p.versao >= 1)) return null;
+    if (p.versao === 1) p.moedas ??= 30 + p.totalVitorias * 10;
+    return Object.assign(p, posses(p), { versao: 2, apelido: p.apelido ?? '', amuleto: p.amuleto ?? false });
+  }
+
+  const nomeDe = (p) => p.apelido || PD.CRIATURAS[p.id].nome;
+
   function novoPet(agora, anterior) {
     return {
-      versao: 1, id: 'ovo', relogio: agora, nascidoEm: agora,
+      ...posses(anterior),
+      apelido: '', amuleto: false,
+      versao: 2, id: 'ovo', relogio: agora, nascidoEm: agora,
       idade: 0, fome: 2, animo: 2, energia: MAX_ENERGIA, coco: 0,
       doente: false, minDoente: 0, minFome: 0, minTriste: 0, minSujo: 0,
       cFome: 0, cAnimo: 0, cCoco: 0, cEnergia: 0, cDoce: 0, docesSeguidos: 0,
@@ -173,7 +194,7 @@
     p.energia--; p.treinos++;
     const antes = p.poder;
     p.poder = Math.max(antes, Math.min(estagio(p).tetoPoder, antes + acertos));
-    if (acertos === 3) p.animo = Math.min(MAX, p.animo + 1);
+    if (acertos === 3) { p.animo = Math.min(MAX, p.animo + 1); p.moedas += 3; }
     const ganho = p.poder - antes;
     if (acertos && !ganho) return sim('Já chegou ao limite deste estágio.', { ganho });
     return sim(ganho ? `Poder +${ganho}!` : 'Errou tudo. Tente de novo.', { ganho });
@@ -187,10 +208,12 @@
       (id) => PD.CRIATURAS[id].estagio === forma(p).estagio);
     const id = rivais[Math.floor(rng() * rivais.length)];
     const meu = poderTotal(p);
+    const vida = Math.round((30 + meu) * (p.amuleto ? 1.3 : 1));
+    p.amuleto = false;
     const dele = Math.round(PD.CRIATURAS[id].base * (0.9 + Math.min(0.5, p.vitorias * 0.04)) + p.poder * 0.5);
     return sim('', {
       batalha: {
-        eu: { id: p.id, poder: meu, hp: 30 + meu, max: 30 + meu },
+        eu: { id: p.id, poder: meu, hp: vida, max: vida },
         rival: { id, poder: dele, hp: 30 + dele, max: 30 + dele },
         fim: null,
       },
@@ -216,11 +239,14 @@
       b.eu.hp = Math.max(0, b.eu.hp - dele);
     }
     const eventos = [];
+    let moedas = 0;
     if (!b.rival.hp || !b.eu.hp) {
       b.fim = b.eu.hp ? 'vitoria' : 'derrota';
       p.totalBatalhas++;
       if (b.fim === 'vitoria') {
         p.vitorias++; p.totalVitorias++;
+        moedas = PD.PREMIO_VITORIA[forma(p).estagio];
+        p.moedas += moedas;
         p.animo = Math.min(MAX, p.animo + 1);
         p.poder = Math.max(p.poder, Math.min(estagio(p).tetoPoder, p.poder + 1));
       } else {
@@ -228,7 +254,7 @@
         if (rng() < 0.2) adoecer(p, eventos);
       }
     }
-    return { meu, dele, eventos };
+    return { meu, dele, eventos, moedas };
   }
 
   // Só um Supremo pode deixar um ovo: a próxima geração nasce mais forte.
@@ -239,7 +265,107 @@
     return novo;
   }
 
+  // ---------- loja, mochila e missões ----------
+  function comprar(p, tipo, id) {
+    const cenario = tipo === 'cenario';
+    const { nome, preco } = (cenario ? PD.CENARIOS : PD.ITENS)[id];
+    if (cenario && p.cenarios.includes(id)) { p.cenario = id; return sim(`Cenário: ${nome}.`); }
+    if (p.moedas < preco) return nao(`Faltam ${preco - p.moedas} moedas.`);
+    p.moedas -= preco;
+    if (cenario) { p.cenarios.push(id); p.cenario = id; } else p.mochila[id] = (p.mochila[id] ?? 0) + 1;
+    return sim(`Comprou: ${nome}.`);
+  }
+
+  function usarItem(p, id) {
+    const { nome, usar } = PD.ITENS[id];
+    if (!p.mochila[id]) return nao('Você não tem esse item.');
+    if (p.id === 'ovo') return nao('Espere o ovo chocar.');
+    if (p.doente) return nao('Está doente. Dê remédio primeiro.');
+    if (!usar(p)) return nao('Não faria efeito agora.');
+    if (!--p.mochila[id]) delete p.mochila[id];
+    return sim(`Usou: ${nome}.`);
+  }
+
+  function diaDe(t) {
+    const d = new Date(t);
+    return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`;
+  }
+
+  function missoesDoDia(p, agora, rng = Math.random) {
+    const dia = diaDe(agora);
+    if (p.missoes.dia !== dia) {
+      const ids = Object.keys(PD.MISSOES), lista = [];
+      while (lista.length < 3) lista.push({ id: ids.splice(Math.floor(rng() * ids.length), 1)[0], feito: 0 });
+      p.missoes = { dia, lista };
+    }
+    return p.missoes.lista;
+  }
+
+  // Conta uma ação nas missões e devolve os nomes das que terminaram agora.
+  function contar(p, id, agora) {
+    const m = missoesDoDia(p, agora).find((x) => x.id === id);
+    const { meta, nome } = PD.MISSOES[id];
+    if (!m || m.feito >= meta || ++m.feito < meta) return [];
+    p.moedas += PD.PREMIO_MISSAO;
+    return [nome];
+  }
+
+  // ---------- previsão ----------
+  function frase(p) {
+    if (p.id === 'ovo') return 'Toque para chocar';
+    if (dormindo(p)) return 'Dormindo';
+    if (p.doente) return 'Está doente!';
+    if (p.fome === 0) return 'Morrendo de fome!';
+    if (p.animo === 0) return 'Triste';
+    if (p.coco >= 3) return 'Quer limpeza';
+    if (p.fome === 1) return 'Com fome';
+    return 'Tudo bem';
+  }
+
+  // Simula o futuro sem ninguém cuidar. Cada item traz como o pet vai estar a partir de "t"
+  // e, quando for o caso, o aviso daquele momento. É o que alimenta widgets e notificações.
+  function prever(original, agora, maxPassos = Math.min(40000, 7200 * original.velocidade)) {
+    const p = structuredClone(original);
+    const nome = nomeDe(original);
+    const linha = [];
+    let antes = '';
+    let mostrada = p.id; // a nova forma é surpresa até abrir o jogo
+    let brilhou = false;
+    const anotar = (t, aviso) => {
+      const foto = {
+        id: mostrada, nome, fome: p.fome, animo: p.animo, energia: p.energia,
+        dorme: dormindo(p), frase: brilhou && !p.doente && p.fome ? 'Está brilhando!' : frase(p),
+      };
+      const chave = JSON.stringify(foto);
+      if (chave === antes && !aviso) return;
+      antes = chave;
+      linha.push({ t: Math.round(t), ...foto, ...(aviso && { aviso }) });
+    };
+    p.relogio = Math.min(p.relogio, agora);
+    anotar(agora);
+    const dt = MINUTO / p.velocidade;
+    for (let i = 0; i < maxPassos; i++) {
+      const v = { fome: p.fome, animo: p.animo, coco: p.coco, minDoente: p.minDoente };
+      const eventos = [];
+      p.relogio += dt;
+      passo(p, p.relogio, eventos);
+      const tem = (tipo) => eventos.some((e) => e.tipo === tipo);
+      let aviso = null;
+      if (tem('evoluiu')) { brilhou = true; aviso = `${nome} está brilhando! Venha ver.`; }
+      else if (tem('partiu')) { linha.push({ t: Math.round(p.relogio), id: 'ovo', nome: 'Ovo', fome: 0, animo: 0, energia: 0, dorme: false, frase: 'Um novo ovo chegou', aviso: `${nome} partiu e deixou um ovo.` }); break; }
+      else if (tem('doente')) aviso = `${nome} ficou doente e precisa de remédio.`;
+      else if (p.doente && v.minDoente < 24 * 60 && p.minDoente >= 24 * 60) aviso = `${nome} está doente há muito tempo. Se ninguém cuidar, vai partir.`;
+      else if (v.fome > 0 && p.fome === 0) aviso = `${nome} está morrendo de fome!`;
+      else if (v.fome > 1 && p.fome === 1) aviso = `${nome} está com fome.`;
+      else if (v.animo > 0 && p.animo === 0) aviso = `${nome} está triste e sente sua falta.`;
+      else if (v.coco < MAX_COCO && p.coco === MAX_COCO) aviso = `Que sujeira! ${nome} precisa de limpeza.`;
+      if (p.relogio > agora) anotar(p.relogio, aviso);
+    }
+    return linha;
+  }
+
   Object.assign(PD, {
+    migrar, nomeDe, comprar, usarItem, missoesDoDia, contar, prever,
     MAX, MAX_ENERGIA, novoPet, avancar, dormindo, noite, poderTotal, acordar, aquecer,
     alimentar, limpar, medicar, podeLutar, treinar, novaBatalha, golpear, renascer, vantagem,
   });

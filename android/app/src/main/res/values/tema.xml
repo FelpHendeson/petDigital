@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="casca">#F4B93E</color>
+    <color name="tinta">#1D1633</color>
     <style name="Tema" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/casca</item>
         <item name="android:statusBarColor">@color/casca</item>
