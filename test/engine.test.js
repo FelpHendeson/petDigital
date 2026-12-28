@@ -8,16 +8,26 @@ const MIN = 60000;
 const DIA = new Date(2026, 0, 10, 9, 0).getTime(); // 9h da manhã
 const pet = (id, extra) => Object.assign(PD.novoPet(DIA), { id, fome: 4, animo: 4, variante: 'comum' }, extra);
 
-test('o calor do ovo decide o bebê e o tempo', () => {
-  const chocar = (cuidar) => {
-    const p = PD.novoPet(DIA);
+test('o bebê é sorteado e o calor só muda o tempo do ovo', () => {
+  const chocar = (cuidar, sorte = 0) => {
+    const p = PD.novoPet(DIA, undefined, () => sorte);
     let min = 0;
     while (p.id === 'ovo') { cuidar(p, min); PD.avancar(p, DIA + ++min * MIN); }
     return [p.id, min];
   };
   assert.deepEqual(chocar((p) => { while (PD.aquecer(p).ok); }), ['fagulim', 5]);
-  assert.deepEqual(chocar((p, min) => { if (!min) while (PD.aquecer(p).ok); }), ['gotim', 6]);
-  assert.deepEqual(chocar(() => {}), ['nevim', 9]);
+  assert.deepEqual(chocar((p, min) => { if (!min) while (PD.aquecer(p).ok); }), ['fagulim', 6]);
+  assert.deepEqual(chocar(() => {}), ['fagulim', 9]);
+  assert.deepEqual([0.1, 0.5, 0.99].map((s) => chocar(() => {}, s)[0]), ['fagulim', 'gotim', 'nevim']);
+});
+
+test('ovo salvo na versão 3.0 ganha um bebê, e o sorteio não muda depois', () => {
+  const { bebe, ...velho } = PD.novoPet(DIA);
+  const p = PD.migrar({ ...velho, somaCalor: 9, minOvo: 3 }), sorteado = p.bebe;
+  assert.ok(PD.ROTAS.ovo.some(([id]) => id === sorteado));
+  for (let i = 0; i < 20; i++) assert.equal(PD.migrar(structuredClone(p)).bebe, sorteado);
+  PD.avancar(p, DIA + 10 * MIN);
+  assert.equal(p.id, sorteado);
 });
 
 test('a dieta do bebê decide o novato', () => {
@@ -44,10 +54,9 @@ test('toda criatura é alcançável, e cada rota pode mesmo acontecer', () => {
     for (const [para, quando] of rotas) {
       vistos.add(para);
       assert.equal(ordem.indexOf(PD.CRIATURAS[para].estagio), ordem.indexOf(PD.CRIATURAS[de].estagio) + 1, `${de} > ${para}`);
-      const calor = { quente: 4, frio: 0 }[quando.calor] ?? 1.5;
       // Cumpre só o que a rota pede. Nas que não falam de descuidos, basta existir uma quantidade que leve até ela.
       const chega = [quando.errosMin ?? quando.errosMax ?? 0, 1].some((erros) => PD.rotaAtual(pet(de, {
-        minOvo: 10, somaCalor: calor * 10, fome: quando.faminto ? 0 : 4, carne: quando.dieta === 'carne' ? 1 : 0, doce: quando.dieta === 'doce' ? 1 : 0,
+        bebe: quando.sorteio, fome: quando.faminto ? 0 : 4, carne: quando.dieta === 'carne' ? 1 : 0, doce: quando.dieta === 'doce' ? 1 : 0,
         erros, vitorias: quando.vitorias ?? 0, treinosFase: quando.treinos ?? 0,
       }))?.[0] === para);
       assert.ok(chega, `${de} > ${para}`);

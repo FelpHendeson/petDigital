@@ -425,9 +425,7 @@
   function abrirFicha() {
     const c = PD.CRIATURAS[pet.id], t = PD.tempos(pet), ovo = pet.id === 'ovo', partes = [];
     if (ovo) {
-      const media = pet.minOvo ? pet.somaCalor / pet.minOvo : pet.calor, R = PD.REGRAS;
-      partes.push(fatos([['Choca em', duracao(t.evolui)], ['Calor agora', `${pet.calor} de ${R.calorMax}`],
-        ['Calor até aqui', media >= R.calorQuente ? 'bem quente' : media < R.calorFrio ? 'frio' : 'morno'],
+      partes.push(fatos([['Choca em', duracao(t.evolui)], ['Calor agora', `${pet.calor} de ${PD.REGRAS.calorMax}`],
         ['Variante', PD.VARIANTES[pet.variante].nome], ['Geração', pet.geracao], ...(pet.heranca ? [['Herança', `poder +${pet.heranca}`]] : [])]));
     } else {
       partes.push(el('h3', {}, 'Agora'), fatos([
@@ -475,7 +473,7 @@
       topico('O ovo',
         `Choca em ${d(E.ovo.dura / 2)} se ficar quentinho, ou em ${d(E.ovo.dura)} se esfriar.`,
         `Cada toque dá 1 de calor, até ${R.calorMax}. Ele perde 1 por minuto.`,
-        'O calor decide o bebê: bem quente o tempo todo nasce Fagulim, morno nasce Gotim, deixado no frio nasce Nevim.',
+        'O bebê é surpresa: nasce Fagulim, Gotim ou Nevim, com a mesma chance. O calor só apressa o ovo.',
         'O ovo não morre, então pode esperar.'),
       topico('Cuidados do dia a dia',
         'Carne enche a fome, doce ou vitória enche o ânimo.',

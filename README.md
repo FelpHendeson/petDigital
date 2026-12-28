@@ -10,7 +10,7 @@ O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cad
 
 ## Como se joga
 
-- **Ovo**: cada toque aquece. Quentinho ele choca em 5 minutos, frio em 9 ou 10, e o calor decide o bebê.
+- **Ovo**: cada toque aquece. Quentinho ele choca em 5 minutos, frio em 9 ou 10, e o bebê é sorteado entre três.
 - **Evolução**: dieta, vitórias, treinos e descuidos escolhem entre os caminhos. O mapa fica em Evoluções.
 - **Cuidados**: barras zeradas por 20 minutos contam como descuido. O remédio pede 30 minutos de repouso.
 - **Vida**: bem cuidado, o pet é imortal. Só parte se você vir a doença e deixá-lo 48 horas acordado sem remédio, ou se passar mais de 7 dias sem abrir o jogo.
