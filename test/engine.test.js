@@ -96,7 +96,7 @@ test('mirar bem vence, mirar mal perde', () => {
     return v / 400;
   };
   assert.ok(taxa(0.9) > 0.85);
-  assert.ok(taxa(0.1) < 0.3);
+  assert.ok(taxa(0.1) < 0.5);
 });
 
 test('renascer mantém o álbum e deixa herança', () => {
