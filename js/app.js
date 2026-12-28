@@ -56,6 +56,7 @@
     bola: '....kkkk....|..kkbbbbkk..|.kbbwbbbbbk.|.kbwwbbbbbk.|kbbwbbbbbbbk|kyyyyyyyyyyk|kwwwwwwwwwsk|kwwwwwwwwwsk|.kwwwwwwwsk.|.kwwwwwwssk.|..kkwwsskk..|....kkkk....',
     banquete: '.....kk.....|....kyyk....|...kkkkkk...|..kwwssssk..|.kwwsssssRk.|.kwsssssssk.|kwsssssssssk|kwsssssssssk|kkkkkkkkkkkk|kyyyyyyyyyyk|.kkkkkkkkkk.|............',
     amuleto: '..k......k..|.k........k.|.k........k.|..k......k..|...kk..kk...|....kyyk....|...kyrryk...|..kyrwrryk..|..kyrrrRyk..|...kyrRyk...|....kyyk....|.....kk.....',
+    prisma: '.....kk.....|....kwwk....|....kwck....|...kwwcck...|...kwpcbk...|..kwwpcbbk..|..kwppcbbk..|.kwwpycgbbk.|.kwppycggbk.|kwwppycggbbk|kkkkkkkkkkkk|............',
     elixir: '....kkkk....|....knnk....|....kwwk....|....kwwk....|...kwwwwk...|..kwwwwwwk..|.kppppppppk.|.kpwpppppRk.|.kpppppppRk.|.kppppppRRk.|..kpppRRRk..|...kkkkkk...',
   };
   function icone(nome) {
@@ -75,10 +76,11 @@
     ['limpar', 'Limpar', () => agir(PD.limpar(pet), 'feliz', 'limpar')], ['remedio', 'Remédio', () => agir(PD.medicar(pet), 'feliz')],
     ['treino', 'Treinar', iniciarTreino], ['batalha', 'Batalhar', iniciarBatalha],
     ['missoes', 'Missões', abrirMissoes], ['loja', 'Loja', abrirLoja],
-    ['mochila', 'Mochila', abrirMochila], ['album', 'Álbum', abrirAlbum],
+    ['mochila', 'Mochila', abrirMochila], ['album', 'Evoluções', () => abrirMapa()],
     ['ficha', 'Ficha', abrirFicha], ['ajustes', 'Ajustes', abrirAjustes],
   ];
   const CUIDADOS = ['carne', 'doce', 'limpar', 'remedio', 'treino', 'batalha']; // estes acordam o pet
+  $('guia').onclick = () => { if (modo === 'casa' && !anim) { som('toque'); abrirGuia(); } };
   const botoes = {};
   for (const [id, rotulo, fn] of ACOES) {
     const b = document.createElement('button');
@@ -97,9 +99,10 @@
   function falar(msg, ms = 3500) { $('fala').textContent = msg; falaAte = Date.now() + ms; }
 
   function humor() {
-    if (pet.id === 'ovo') return 'Toque no ovo para aquecer e chocar.';
+    if (pet.id === 'ovo') return pet.calor ? 'Toque no ovo para mantê-lo quentinho.' : 'O ovo esfriou. Toque no ovo para aquecer.';
     if (PD.dormindo(pet, Date.now())) return 'Dormindo... Ele acorda às 7h.';
     if (pet.doente) return 'Está doente! Precisa de remédio.';
+    if (pet.recupera) return 'Tomou o remédio e está de repouso.';
     if (pet.fome === 0) return 'Está morrendo de fome!';
     if (pet.animo === 0) return 'Está triste. Um doce ou uma vitória ajudam.';
     if (pet.coco >= 3) return 'Que sujeira! Hora de limpar.';
@@ -107,6 +110,18 @@
     if (pet.energia === 0) return 'Cansado. Precisa descansar um pouco.';
     if (pet.animo === PD.MAX && pet.fome === PD.MAX) return 'Está feliz da vida!';
     return 'Tudo bem por aqui.';
+  }
+
+  // Linha fixa com o que o jogador mais quer saber: quanto falta para a próxima coisa.
+  function relogios() {
+    const t = PD.tempos(pet);
+    if (pet.id === 'ovo') return `Choca em ${duracao(t.evolui)}`;
+    if (pet.doente) return `Sem remédio, parte em ${duracao(t.fatal)} acordado`;
+    if (pet.recupera) return `Repouso: ${duracao(t.recupera)}`;
+    const partes = [];
+    if (PD.ROTAS[pet.id]) partes.push(t.evolui ? `Evolui em ${duracao(t.evolui)}` : 'Evolui ao cumprir os requisitos');
+    if (t.energia) partes.push(`Energia +1 em ${duracao(t.energia)}`);
+    return partes.join(' · ');
   }
 
   function medidor(id, v, max) {
@@ -127,7 +142,11 @@
     $('nome').textContent = nome();
     $('moedas').textContent = pet.moedas;
     $('moedas').setAttribute('aria-label', `${pet.moedas} moedas`);
-    $('ficha').textContent = (pet.apelido ? c.nome : PD.ESTAGIOS[c.estagio].nome) + (pet.id === 'ovo' ? '' : ` · poder ${PD.poderTotal(pet)}`);
+    $('ficha').textContent = (pet.apelido || pet.id === 'ovo' ? c.nome : PD.ESTAGIOS[c.estagio].nome) + (pet.id === 'ovo' ? '' : ` · poder ${PD.poderTotal(pet)}`);
+    medidor('m-calor', pet.calor, PD.REGRAS.calorMax);
+    for (const m of ['calor', 'fome', 'animo', 'energia']) $(`m-${m}`).parentElement.hidden = (m === 'calor') !== (pet.id === 'ovo');
+    $('tempo').hidden = modo !== 'casa';
+    $('tempo').textContent = relogios();
     medidor('m-fome', pet.fome, PD.MAX);
     medidor('m-animo', pet.animo, PD.MAX);
     medidor('m-energia', pet.energia, PD.MAX_ENERGIA);
@@ -168,8 +187,9 @@
     for (const e of eventos) {
       if (e.tipo === 'evoluiu') fila.push(e);
       if (e.tipo === 'doente') { falar(`${nome()} ficou doente!`); som('doente'); vibrar(200); }
+      if (e.tipo === 'recuperou') falar(`${nome()} está novo em folha!`, 5000);
       if (e.tipo === 'descuido') falar(`Descuido: ficou tempo demais com ${e.motivo}.`, 5000);
-      if (e.tipo === 'partiu') return partir();
+      if (e.tipo === 'partiu') return partir(e.causa);
     }
   }
   function proximaEvolucao() {
@@ -181,30 +201,32 @@
       fim() {
         modo = 'casa';
         vibrar(300);
-        falar(e.de === 'ovo' ? 'O ovo chocou! É um Gotim!' : `Evoluiu para ${PD.CRIATURAS[e.para].nome}!`, 6000);
-        if (e.de === 'ovo') batizar('Seu Gotim nasceu!');
+        falar(e.de === 'ovo' ? `O ovo chocou! É um ${PD.CRIATURAS[e.para].nome}!` : `Evoluiu para ${PD.CRIATURAS[e.para].nome}!`, 6000);
+        if (e.de === 'ovo') batizar(`Seu ${PD.CRIATURAS[e.para].nome} nasceu!`);
       },
     };
     falar('Algo está acontecendo...', 9000);
     som('evoluir');
   }
 
-  function partir() {
+  function partir(causa) {
     const quem = nome();
-    const novo = PD.novoPet(Date.now(), pet);
-    novo.heranca = 0;
-    pet = novo;
+    pet = PD.renascer(pet, Date.now(), causa);
     fila = [];
     encerrarMira();
     salvar();
     som('derrota');
-    abrir(`${quem} partiu`, [p(`A doença ficou sem remédio por dois dias. ${quem} voltou para o mundo digital e deixou um ovo para você tentar de novo.`), fechar('Cuidar do ovo')]);
+    abrir(`${quem} partiu`, [
+      p(causa === 'abandono'
+        ? `Ninguém apareceu por mais de uma semana. ${quem} cansou de esperar, voltou para o mundo digital e deixou um ovo, sem herança.`
+        : `A doença ficou sem remédio por dois dias. ${quem} voltou para o mundo digital e deixou um ovo, sem herança.`),
+      p('A lembrança está guardada no Memorial, em Evoluções.'), fechar('Cuidar do ovo')]);
   }
 
   // ---------- barra de mira ----------
   let mira = null;
   function abrirMira(texto, botao, alvo, largura, periodo, aoBater) {
-    $('painel').hidden = true; $('mira').hidden = false;
+    $('painel').hidden = $('ataques').hidden = true; $('mira').hidden = false;
     $('mira-info').textContent = texto; $('bater').textContent = botao;
     Object.assign($('alvo').style, { left: `${(alvo - largura / 2) * 100}%`, width: `${largura * 100}%` });
     mira = { ini: performance.now(), periodo, alvo, largura, aoBater };
@@ -213,7 +235,7 @@
   }
   function encerrarMira() {
     mira = null; luta = null; treino = null; modo = 'casa';
-    $('painel').hidden = false; $('mira').hidden = true;
+    $('painel').hidden = false; $('mira').hidden = $('ataques').hidden = true;
   }
   const posicao = (t) => { const f = ((t - mira.ini) / mira.periodo) % 2; return f < 1 ? f : 2 - f; };
   $('bater').onclick = () => {
@@ -258,26 +280,41 @@
     if (!r.ok) return agir(r);
     salvar();
     modo = 'batalha'; luta = r.batalha;
-    falar(`${PD.CRIATURAS[luta.rival.id].nome} selvagem quer lutar!`, 9000);
-    rodadaBatalha();
+    const rival = PD.CRIATURAS[luta.rival.id], v = luta.rival.variante;
+    falar(`${rival.nome} selvagem${v === 'comum' ? '' : ` da variante ${PD.VARIANTES[v].nome}`} quer lutar!`, 9000);
+    escolherAtaque();
   }
-  function rodadaBatalha() {
-    const v = PD.vantagem(luta.eu.id, luta.rival.id);
-    const extra = v > 1 ? ' Seu elemento leva vantagem.' : v < 1 ? ' Cuidado: desvantagem de elemento.' : '';
-    abrirMira(`Quanto mais perto do centro, mais forte.${extra}`, PD.CRIATURAS[pet.id].golpe, 0.5, 0.16, 720, (erro) => {
-      const antes = { eu: luta.eu.hp, rival: luta.rival.hp };
-      const r = PD.golpear(pet, luta, 1 - erro * 2);
+  const sinal = (v) => (v > 1 ? 'vantagem' : v < 1 ? 'desvantagem' : 'neutro');
+  function escolherAtaque() {
+    const { eu, rival } = luta, c = PD.CRIATURAS[rival.id];
+    $('painel').hidden = $('mira').hidden = true; $('ataques').hidden = false;
+    $('ataques-info').textContent = `Rival: ${PD.ELEMENTOS[c.elemento].nome} (${sinal(PD.vantagemElemento(eu.id, rival.id))}), ${PD.TIPOS[c.tipo].nome} (${sinal(PD.vantagemTipo(eu.id, rival.id))}). Sua carga: ${eu.carga} de ${PD.CARGA_MAX}.`;
+    $('ataques-lista').replaceChildren(...PD.ataques(eu.id).map((a) => {
+      const b = opcao('', () => { som('toque'); mirarAtaque(a); }, { disabled: !!a.falta || a.custo > eu.carga });
+      b.append(el('b', {}, a.nome), el('small', {}, a.falta ? `Aprende como ${a.falta}` : `${a.custo ? `Gasta ${a.custo}. ` : ''}${a.desc}`));
+      return b;
+    }));
+  }
+  function mirarAtaque(ataque) {
+    abrirMira('Quanto mais perto do centro, mais forte.', ataque.nome, 0.5, ataque.alvo, ataque.ritmo, (erro, largura) => {
+      const b = luta, antes = { eu: b.eu.hp, rival: b.rival.hp };
+      // Alvos estreitos perdoam menos: o erro é medido em relação ao tamanho do alvo.
+      const r = PD.golpear(pet, b, ataque.id, 1 - (erro * 2 * 0.16) / largura);
       som('golpe');
       salvar();
-      const b = luta;
-      falar(`${PD.CRIATURAS[b.eu.id].golpe}: ${r.meu} de dano!`, 9000);
+      falar([`${ataque.nome}: ${r.meu.dano} de dano!`, ...r.meu.notas, ...(r.queimaRival ? [`O fogo tirou mais ${r.queimaRival}.`] : [])].join(' '), 9000);
       anim = {
-        tipo: 'tiro', quem: 'eu', antes, ini: performance.now(), dur: 900, fim() {
-          if (!r.dele) return acabou(b, r);
+        tipo: 'tiro', quem: 'eu', antes, depois: r.meio, ini: performance.now(), dur: 1100, fim() {
+          const depois = { eu: b.eu.hp, rival: b.rival.hp };
+          if (!r.dele) {
+            if (b.fim) return acabou(b, r);
+            if (r.presoRival) falar(`${PD.CRIATURAS[b.rival.id].nome} está paralisado e perdeu a vez.`, 9000);
+            return escolherAtaque();
+          }
           som('golpe');
           vibrar(50);
-          falar(`${PD.CRIATURAS[b.rival.id].golpe}: levou ${r.dele} de dano.`, 9000);
-          anim = { tipo: 'tiro', quem: 'rival', antes: { eu: antes.eu, rival: b.rival.hp }, ini: performance.now(), dur: 900, fim: () => (b.fim ? acabou(b, r) : rodadaBatalha()) };
+          falar([`${r.golpeDele}: levou ${r.dele.dano} de dano.`, ...r.dele.notas, ...(r.queimaEu ? [`O fogo tirou mais ${r.queimaEu}.`] : [])].join(' '), 9000);
+          anim = { tipo: 'tiro', quem: 'rival', antes: r.meio, depois, ini: performance.now(), dur: 1100, fim: () => (b.fim ? acabou(b, r) : escolherAtaque()) };
         },
       };
     });
@@ -306,19 +343,77 @@
     $('janela').scrollTop = mesma ? altura : 0; // comprar ou ajustar não pula para o topo
   }
 
-  function abrirAlbum() {
-    const ids = Object.keys(PD.CRIATURAS);
-    const lista = el('ul', { className: 'dex' }, ...ids.map((id) => {
-      const c = PD.CRIATURAS[id], visto = pet.dex.includes(id);
-      const img = document.createElement('canvas');
-      img.width = img.height = T;
-      PD.desenharSprite(img.getContext('2d'), id, 'normal', 0, 0);
-      return el('li', { className: visto ? '' : 'oculto' }, img, el('div', {},
-        el('b', {}, visto ? c.nome : '???'),
-        p(PD.ESTAGIOS[c.estagio].nome + (visto && id !== 'ovo' ? ` · ${PD.ELEMENTOS[c.elemento].nome}` : '')), p(c.dica)));
-    }));
-    abrir(`Álbum: ${pet.dex.length} de ${ids.length}`, [lista, fechar('Fechar')]);
+  function retrato(id, visto, variante) {
+    const c = document.createElement('canvas');
+    c.width = c.height = PD.TAM;
+    c.className = visto ? 'retrato' : 'retrato oculto';
+    PD.desenharSprite(c.getContext('2d'), id, 'normal', 0, 0, variante);
+    return c;
   }
+  const conhecido = (id) => (pet.dex.includes(id) ? PD.CRIATURAS[id].nome : `??? de ${PD.ELEMENTOS[PD.CRIATURAS[id].elemento].nome}`);
+  const condicoes = (rota) => PD.requisitos(rota).map((q) => q.texto).join(', ') || 'Caminho padrão';
+
+  // Constelação: um estágio por fileira, uma linha para cada rota.
+  const LARG = 66, ALT = 100;
+  function desenharMapa(sel) {
+    const estagios = Object.keys(PD.ESTAGIOS), pos = {};
+    const fileiras = estagios.map((e) => Object.keys(PD.CRIATURAS).filter((id) => PD.CRIATURAS[id].estagio === e));
+    const largura = Math.max(...fileiras.map((f) => f.length)) * LARG;
+    fileiras.forEach((f, y) => f.forEach((id, i) => { pos[id] = [largura * (i + 0.5) / f.length, y * ALT + 52]; }));
+    const NS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('width', largura); svg.setAttribute('height', ALT * estagios.length);
+    svg.setAttribute('aria-hidden', 'true');
+    const linhas = Object.entries(PD.ROTAS).flatMap(([de, rotas]) => rotas.map(([para]) => [de, para]));
+    const peso = ([de, para]) => (de === sel ? 2 : para === sel ? 1 : 0);
+    for (const l of linhas.sort((a, b) => peso(a) - peso(b))) {
+      const n = document.createElementNS(NS, 'line'), [[x1, y1], [x2, y2]] = l.map((id) => pos[id]);
+      Object.entries({ x1, y1: y1 + 42, x2, y2: y2 - 30, class: ['', 'vem', 'vai'][peso(l)] }).forEach(([k, v]) => n.setAttribute(k, v));
+      svg.append(n);
+    }
+    const nos = Object.entries(pos).map(([id, [cx, cy]]) => {
+      const b = el('button', { type: 'button', className: 'no', onclick: () => abrirMapa(id) }, retrato(id, pet.dex.includes(id)));
+      b.append(el('small', {}, pet.dex.includes(id) ? PD.CRIATURAS[id].nome : '???'));
+      b.ariaLabel = conhecido(id);
+      b.setAttribute('aria-pressed', id === sel);
+      if (id === pet.id) b.classList.add('atual');
+      b.style.left = `${cx - LARG / 2}px`; b.style.top = `${cy - 32}px`;
+      return b;
+    });
+    const ceu = el('div', { className: 'ceu' }, svg, ...nos);
+    ceu.style.cssText = `width:${largura}px;height:${ALT * estagios.length}px`;
+    const rolo = el('div', { className: 'mapa' }, ceu);
+    rolo.dataset.x = pos[sel][0];
+    return rolo;
+  }
+  function abrirMapa(id = pet.id) {
+    const c = PD.CRIATURAS[id], visto = pet.dex.includes(id), rolagem = document.querySelector('.mapa')?.scrollLeft;
+    const vem = Object.entries(PD.ROTAS).flatMap(([de, rotas]) => rotas.filter(([para]) => para === id).map((rota) => [de, rota]));
+    const lista = (itens) => el('ul', { className: 'rotas' }, ...itens.map(([quem, rota]) => el('li', {}, el('b', {}, conhecido(quem)), condicoes(rota))));
+    const cores = Object.keys(PD.VARIANTES).filter((v) => v !== 'comum' && pet.dexVariantes.includes(`${id}:${v}`));
+    const partes = [
+      p('Toque em uma criatura para ver os caminhos. Brancas chegam até ela, amarelas saem dela.'),
+      desenharMapa(id),
+      el('div', { className: 'detalhe' }, retrato(id, visto), el('div', {}, el('h2', {}, conhecido(id)),
+        p([PD.ESTAGIOS[c.estagio].nome, ...(id === 'ovo' ? [] : [PD.ELEMENTOS[c.elemento].nome, PD.TIPOS[c.tipo].nome])].join(' · ')))),
+    ];
+    if (cores.length) partes.push(el('div', { className: 'cores' }, ...cores.map((v) => el('div', {}, retrato(id, true, v), el('small', {}, PD.VARIANTES[v].nome)))));
+    if (vem.length) partes.push(el('h3', {}, 'Como chegar'), lista(vem));
+    if (PD.ROTAS[id]) partes.push(el('h3', {}, 'Evolui para'), lista(PD.ROTAS[id].map((rota) => [rota[0], rota])));
+    partes.push(opcao(`Memorial (${pet.memorias.length})`, abrirMemorial), fechar('Fechar'));
+    abrir(`Evoluções: ${pet.dex.length} de ${Object.keys(PD.CRIATURAS).length}`, partes, 'mapa');
+    const rolo = document.querySelector('.mapa');
+    rolo.scrollLeft = rolagem ?? rolo.dataset.x - rolo.clientWidth / 2;
+  }
+
+  function abrirMemorial() {
+    const CAUSAS = { despedida: 'despediu-se', 'doença': 'adoeceu', abandono: 'cansou de esperar' };
+    const itens = pet.memorias.map((m) => el('li', {}, retrato(m.id, true, m.variante), el('div', {}, el('b', {}, m.nome),
+      el('small', {}, `${PD.CRIATURAS[m.id].nome}, geração ${m.geracao}. Viveu ${plural(m.dias, 'dia')}, ${plural(m.vitorias, 'vitória')} e ${CAUSAS[m.causa]}.`))));
+    abrir('Memorial', [p(itens.length ? 'Quem já passou por aqui:' : 'Ninguém partiu ainda. Quando acontecer, a lembrança fica aqui.'),
+      el('ul', { className: 'lista' }, ...itens), opcao('Voltar às evoluções', () => abrirMapa()), fechar('Fechar')]);
+  }
+  const plural = (n, palavra) => `${n} ${palavra}${n === 1 ? '' : 's'}`;
 
   function duracao(min) {
     if (min < 1) return 'menos de 1 min';
@@ -326,32 +421,102 @@
     if (min < 1440) return `${Math.floor(min / 60)} h`;
     return `${Math.floor(min / 1440)} d ${Math.floor((min % 1440) / 60)} h`;
   }
+  const fatos = (pares) => el('dl', { className: 'fatos' }, ...pares.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]));
   function abrirFicha() {
-    const c = PD.CRIATURAS[pet.id], e = PD.ESTAGIOS[c.estagio];
-    const falta = (e.dura - pet.idade) / pet.velocidade;
-    const proxima = c.estagio === 'supremo' ? 'Forma final' : falta > 0 ? `em ${duracao(falta)}` : 'faltam requisitos';
-    const fatos = [
-      ['Espécie', c.nome], ['Geração', pet.geracao], ['Elemento', PD.ELEMENTOS[c.elemento].nome], ['Próxima evolução', proxima],
-      ['Vitórias neste estágio', pet.vitorias], ['Descuidos neste estágio', pet.erros],
-      ['Batalhas', `${pet.totalVitorias} de ${pet.totalBatalhas} vencidas`], ['Treinos', pet.treinos],
-      ['Idade', duracao((Date.now() - pet.nascidoEm) / 60000)],
-    ];
-    if (pet.heranca) fatos.push(['Herança', `poder +${pet.heranca}`]);
-    const partes = [el('dl', { className: 'fatos' }, ...fatos.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]))];
-    if (pet.id !== 'ovo') partes.push(opcao('Mudar o nome', () => batizar(`Como ${nome()} vai se chamar?`)));
-    if (c.estagio === 'supremo') {
-      partes.push(p(`${nome()} pode deixar um ovo. A próxima geração herda parte do poder, e o álbum continua.`),
-        opcao('Recomeçar com um ovo', confirmarOvo));
+    const c = PD.CRIATURAS[pet.id], t = PD.tempos(pet), ovo = pet.id === 'ovo', partes = [];
+    if (ovo) {
+      const media = pet.minOvo ? pet.somaCalor / pet.minOvo : pet.calor, R = PD.REGRAS;
+      partes.push(fatos([['Choca em', duracao(t.evolui)], ['Calor agora', `${pet.calor} de ${R.calorMax}`],
+        ['Calor até aqui', media >= R.calorQuente ? 'bem quente' : media < R.calorFrio ? 'frio' : 'morno'],
+        ['Variante', PD.VARIANTES[pet.variante].nome], ['Geração', pet.geracao], ...(pet.heranca ? [['Herança', `poder +${pet.heranca}`]] : [])]));
+    } else {
+      partes.push(el('h3', {}, 'Agora'), fatos([
+        ...(pet.doente ? [['Sem remédio, parte em', duracao(t.fatal)]] : []),
+        ...(pet.recupera ? [['Repouso', duracao(t.recupera)]] : []),
+        ['Fica com fome em', t.fome ? duracao(t.fome) : 'já está'], ['Fica triste em', t.animo ? duracao(t.animo) : 'já está'],
+        ['Energia cheia em', t.energiaCheia ? duracao(t.energiaCheia) : 'já está'],
+        ['Descuidos neste estágio', pet.erros],
+      ]));
+      if (PD.ROTAS[pet.id]) {
+        const rota = PD.rotaAtual(pet);
+        partes.push(el('h3', {}, 'Próxima evolução'),
+          p(t.evolui ? `Pode evoluir em ${duracao(t.evolui)}. ${rota ? 'Vale o primeiro caminho com tudo cumprido.' : 'Cumpra um dos caminhos.'}` : 'Já tem idade. Evolui assim que cumprir um dos caminhos.'),
+          el('ul', { className: 'rotas' }, ...PD.ROTAS[pet.id].map((r) => el('li', { className: r === rota ? 'certa' : '' }, el('b', {}, conhecido(r[0])),
+            ...(Object.keys(r[1]).length ? PD.requisitos(r, pet).map((q) => el('span', { className: q.ok ? 'ok' : 'falta' }, q.texto + (q.feito === null ? '' : ` (${q.feito})`))) : ['Caminho padrão'])))));
+      } else partes.push(p('Está na forma final.'));
+      partes.push(el('h3', {}, 'Quem é'), fatos([
+        ['Espécie', c.nome], ['Elemento', PD.ELEMENTOS[c.elemento].nome], ['Tipo', PD.TIPOS[c.tipo].nome], ['Variante', PD.VARIANTES[pet.variante].nome],
+        ['Geração', pet.geracao], ['Idade', duracao((Date.now() - pet.nascidoEm) / 60000)],
+        ['Batalhas', `${pet.totalVitorias} de ${pet.totalBatalhas} vencidas`], ['Treinos', pet.treinos],
+        ...(pet.heranca ? [['Herança', `poder +${pet.heranca}`]] : []),
+      ]));
+      partes.push(opcao('Mudar o nome', () => batizar(`Como ${nome()} vai se chamar?`)), opcao('Começar outro ovo', confirmarOvo));
     }
     abrir(nome(), [...partes, fechar('Fechar')]);
   }
   function confirmarOvo() {
-    const quem = nome();
+    const quem = nome(), heranca = PD.herancaDe(pet);
     abrir(`Despedir-se de ${quem}?`, [
-      p(`${quem} vai embora e deixa um ovo mais forte. Não dá para desfazer.`),
-      opcao('Receber o ovo', () => { pet = PD.renascer(pet, Date.now()); salvar(); $('janela').close(); falar(`${quem} deixou um ovo.`); }),
+      p(`${quem} vai embora de vez e deixa um ovo ${heranca ? `que herda poder +${heranca}` : 'sem herança: ela só vem a partir do estágio Campeão'}. Não dá para desfazer.`),
+      p('Moedas, itens, cenários e evoluções descobertas ficam com você.'),
+      opcao('Receber o ovo', () => { pet = PD.renascer(pet, Date.now()); fila = []; salvar(); $('janela').close(); falar(`${quem} deixou um ovo.`); }),
       fechar(`Ficar com ${quem}`),
     ]);
+  }
+
+  // ---------- guia ----------
+  function abrirGuia() {
+    const R = PD.REGRAS, E = PD.ESTAGIOS, d = duracao;
+    const tempo = (id) => (E[id].dura === Infinity ? 'forma final' : d(E[id].dura));
+    const cadeia = (tab, ids) => ids.map((id) => `${tab[id].nome} vence ${tab[tab[id].vence].nome}`).join(', ');
+    const topico = (titulo, ...linhas) => el('details', { name: 'guia' }, el('summary', {}, titulo), el('ul', {}, ...linhas.map((l) => el('li', {}, l))));
+    const partes = [
+      p('Tempos no ritmo Clássico. No Rápido tudo corre 12 vezes mais, menos o prazo da doença.'),
+      topico('O ovo',
+        `Choca em ${d(E.ovo.dura / 2)} se ficar quentinho, ou em ${d(E.ovo.dura)} se esfriar.`,
+        `Cada toque dá 1 de calor, até ${R.calorMax}. Ele perde 1 por minuto.`,
+        'O calor decide o bebê: bem quente o tempo todo nasce Fagulim, morno nasce Gotim, deixado no frio nasce Nevim.',
+        'O ovo não morre, então pode esperar.'),
+      topico('Cuidados do dia a dia',
+        'Carne enche a fome, doce ou vitória enche o ânimo.',
+        `Barra zerada por ${R.tolerancia} minutos conta como descuido. Doença sem remédio por 1 h também.`,
+        `A energia volta 1 a cada ${R.energia} minutos, até ${PD.MAX_ENERGIA}. Treinar e batalhar gastam 1 cada.`,
+        'Das 22h às 7h ele dorme: a fome para e a energia continua voltando. Acordar custa ânimo.'),
+      topico('Doença e recuperação',
+        `Adoece com ${d(R.adoeceFome)} de fome zerada, ${d(R.adoeceSujeira)} de sujeira no limite, ${R.docesSeguidos} doces seguidos ou, às vezes, ao perder uma batalha.`,
+        `O remédio cura na hora, mas pede ${R.recuperacao} minutos de repouso sem treino nem batalha.`,
+        `Depois que você abre o jogo e vê a doença, tem ${R.fatal / 60} horas de pet acordado para dar o remédio.`),
+      topico('Tempo de vida e morte',
+        'Bem cuidado, ele é imortal: não envelhece, e perder batalha não mata.',
+        `Só há dois jeitos de ele partir. Um é a doença que você já viu e deixou ${R.fatal / 60} horas sem remédio.`,
+        `O outro é o abandono: mais de ${R.abandono} dias sem abrir o jogo. Basta abrir para a contagem voltar ao zero.`,
+        'Se ele adoecer enquanto você está fora, a doença espera você voltar. Vale só o prazo do abandono.',
+        'Com os avisos ligados, ele chama antes de ir embora. Nos dois casos a herança se perde.',
+        'Quem parte fica no Memorial, em Evoluções.'),
+      topico('Começar outro',
+        'Abra a Ficha e toque em Começar outro ovo. É uma despedida, e só ela deixa herança.', 'Se ele partir por doença ou abandono, também fica um ovo.',
+        `Herança para o novo ovo: Campeão +${E.campeao.heranca}, Supremo +${E.supremo.heranca}, Lendário +${E.lendario.heranca}, mais 1 a cada 20 de poder treinado. O total vai até ${R.herancaMax}.`,
+        'Moedas, itens, cenários e evoluções descobertas continuam seus.'),
+      topico('Evoluções',
+        `Idade mínima: Bebê ${tempo('bebe')}, Novato ${tempo('novato')}, Campeão ${tempo('campeao')}, Supremo ${tempo('supremo')}. Lendário é a forma final.`,
+        'Bebê e Novato sempre evoluem. Campeão e Supremo esperam até cumprir um caminho.',
+        'Dieta, vitórias, treinos e descuidos escolhem o caminho e recomeçam do zero a cada estágio.',
+        'A Ficha mostra o que falta. Evoluções mostra o mapa inteiro.'),
+      topico('Batalha e ataques',
+        ...PD.ataques('solarion').map((a) => `${['Investida', 'Golpe próprio', 'Técnica do elemento', 'Golpe final'][['rapido', 'especial', 'tecnica', 'final'].indexOf(a.id)]}: ${a.custo ? `gasta ${a.custo} de carga` : 'grátis, rende 1 de carga'}${{ tecnica: ', a partir de Campeão', final: ', a partir de Supremo' }[a.id] ?? ''}. ${a.id === 'tecnica' ? 'Cada elemento tem um efeito.' : a.id === 'rapido' ? 'Não usa o elemento.' : a.desc}`),
+        'Acertar bem no centro rende 1 de carga extra.',
+        ...Object.values(PD.ELEMENTOS).filter((e) => e.tecnica).map((e) => `${e.nome}, ${e.tecnica}: ${PD.EFEITOS[e.efeito]}`)),
+      topico('Elementos e tipos',
+        `${cadeia(PD.ELEMENTOS, ['fogo', 'planta', 'raio', 'agua'])}. Luz e Sombra se ferem mais, uma à outra.`,
+        `${cadeia(PD.TIPOS, ['guardiao', 'glitch', 'fera'])}.`,
+        'Vantagem de elemento bate 25% mais forte, de tipo 15%. As duas se somam.'),
+      topico('Variantes',
+        'Alguns ovos já nascem com cores raras, que ficam por toda a vida. A cada geração a chance aumenta.',
+        ...Object.values(PD.VARIANTES).filter((v) => v.chance).map((v) => `${v.nome} (${Math.round(v.chance * 100)}%): ${v.efeito}`),
+        'O Prisma, na Loja, muda a variante.'),
+      topico('Moedas', 'Vêm de vitórias, das três missões do dia e de treinos perfeitos. Na Loja viram itens e cenários.'),
+    ];
+    abrir('Guia', [...partes, fechar('Fechar')], 'guia');
   }
 
   const opcao = (texto, onclick, props) => el('button', { type: 'button', className: 'opcao', onclick, ...props }, texto);
@@ -499,12 +664,12 @@
       if (onde === 'campo') { ret(a, b, 1, 3, grama); ret(a + 2, b - 1, 1, 4, grama); } else ret(a, b, 5, 2, grama);
     }
   }
-  function figura(id, pose, px, py, vira, branco) {
+  function figura(id, pose, px, py, vira, branco, variante = pet.variante) {
     ctx.save();
     ctx.translate(Math.round(px) + (vira ? T : 0), Math.round(py));
     if (vira) ctx.scale(-1, 1);
     if (branco) ctx.filter = 'brightness(0) invert(1)';
-    PD.desenharSprite(ctx, id, pose, 0, 0);
+    PD.desenharSprite(ctx, id, pose, 0, 0, variante);
     ctx.restore();
   }
   const sombra = (id, px) => { const { l } = PD.FOLHAS[id]; ret(px + (T - l) / 2 + 2, CHAO - 1, l - 4, 3, '#1d163340'); };
@@ -519,26 +684,25 @@
     ret(a + 1, 9, Math.round(60 * hp / quem.max), 6, hp / quem.max > 0.3 ? '#6fc142' : '#e02c62');
   }
 
-  const CORES_GOLPE = { neutro: '#5fc9ea', fogo: '#ff8a2e', planta: '#8ee04a', raio: '#ffe14a', sombra: '#b05cff' };
   function cenaBatalha(t) {
     const pulo = Math.floor(t / 400) % 2;
-    let hpEu = luta.eu.hp, hpRival = luta.rival.hp, tremeEu = 0, tremeRival = 0, tiro = null;
+    let hp = { eu: luta.eu.hp, rival: luta.rival.hp }, tremeEu = 0, tremeRival = 0, tiro = null;
     let poseEu = 'normal', poseRival = 'normal';
     if (anim?.tipo === 'tiro') {
       const f = (t - anim.ini) / anim.dur, eu = anim.quem === 'eu';
-      // Até o golpe chegar, a barra mostra a vida anterior.
-      if (f < 0.6) { hpEu = anim.antes.eu; hpRival = anim.antes.rival; }
-      else {
-        if (eu) hpEu = anim.antes.eu;
-        const abalo = Math.floor(t / 50) % 2 ? 3 : -3;
-        if (eu) tremeRival = abalo; else tremeEu = abalo;
-      }
-      if (eu) poseEu = 'aberta'; else poseRival = 'aberta';
-      if (f < 0.6) tiro = { a: eu ? 98 - f / 0.6 * 60 : 50 + f / 0.6 * 60, cor: CORES_GOLPE[PD.CRIATURAS[eu ? luta.eu.id : luta.rival.id].elemento] };
+      hp = f < 0.5 ? anim.antes : anim.depois; // a barra só muda quando o golpe chega
+      const abalo = f < 0.5 || f > 0.85 ? 0 : Math.floor(t / 50) % 2 ? 3 : -3;
+      if (eu) { poseEu = 'aberta'; tremeRival = abalo; } else { poseRival = 'aberta'; tremeEu = abalo; }
+      if (f < 0.5) tiro = { a: eu ? 98 - f / 0.5 * 60 : 50 + f / 0.5 * 60, cor: PD.ELEMENTOS[PD.CRIATURAS[eu ? luta.eu.id : luta.rival.id].elemento].cor };
     }
+    const hpEu = hp.eu, hpRival = hp.rival;
     vida(luta.rival, 8, hpRival); vida(luta.eu, 90, hpEu);
+    for (const [quem, a] of [[luta.rival, 8], [luta.eu, 90]]) {
+      for (let i = 0; i < PD.CARGA_MAX; i++) { ret(a + i * 8, 18, 7, 5, '#1d1633'); if (i < quem.carga) ret(a + 1 + i * 8, 19, 5, 3, '#ffc72e'); }
+      [[quem.queima, '#ff8a2e'], [quem.escudo, '#5fc9ea'], [quem.fraco, '#b05cff'], [quem.preso, '#ffe14a']].filter(([tem]) => tem).forEach(([, cor], i) => { ret(a + 55 - i * 8, 18, 7, 5, '#1d1633'); ret(a + 56 - i * 8, 19, 5, 3, cor); });
+    }
     sombra(luta.rival.id, 1); sombra(luta.eu.id, 95);
-    if (hpRival || Math.floor(t / 80) % 2) figura(luta.rival.id, poseRival, 1 + tremeRival, CHAO - T + 1 - pulo, true);
+    if (hpRival || Math.floor(t / 80) % 2) figura(luta.rival.id, poseRival, 1 + tremeRival, CHAO - T + 1 - pulo, true, false, luta.rival.variante);
     if (hpEu || Math.floor(t / 80) % 2) figura(luta.eu.id, poseEu, 95 + tremeEu, CHAO - T + 1 - (1 - pulo), false);
     if (tiro) { ret(tiro.a - 1, 82, 12, 8, tiro.cor); ret(tiro.a + 1, 80, 8, 12, tiro.cor); ret(tiro.a + 2, 83, 6, 6, '#fff'); }
   }
@@ -566,7 +730,7 @@
     let pose = dorme || (Math.floor(t / 180) % 23 === 0 && !ovo) ? 'dorme' : 'normal';
     let pulo = Math.floor(t / 500) % 2;
     let dx = 0;
-    if (ovo) { pulo = 0; x = destino = MEIO; if (pet.idade >= 0.5) pose = 'aberta'; dx = anim?.tipo === 'balanco' ? Math.round(Math.sin(t / 30) * 2) : 0; }
+    if (ovo) { pulo = 0; x = destino = MEIO; if (pet.idade >= PD.ESTAGIOS.ovo.dura / 2) pose = 'aberta'; dx = anim?.tipo === 'balanco' ? Math.round(Math.sin(t / 30) * 2) : 0; }
     if (anim?.tipo === 'comer') {
       const f = (t - anim.ini) / anim.dur;
       pose = Math.floor(t / 180) % 2 ? 'aberta' : 'normal';
@@ -606,8 +770,7 @@
     if (modo !== 'casa' || anim) return;
     if (pet.id === 'ovo') {
       anim = { tipo: 'balanco', ini: performance.now(), dur: 200 };
-      tratar(PD.aquecer(pet).eventos);
-      falar('Toc, toc... algo se mexeu!');
+      falar(PD.aquecer(pet).msg);
       som('toque'); vibrar(20);
       salvar(); pintarPainel();
     } else if (!PD.dormindo(pet, Date.now())) {
@@ -623,6 +786,7 @@
     if (modo === 'casa' && !anim) {
       const fora = Date.now() - pet.relogio > 10 * 60000;
       const eventos = PD.avancar(pet, Date.now());
+      if (eventos.at(-1)?.tipo !== 'partiu') PD.visitar(pet, Date.now());
       tratar(eventos);
       if (fora && eventos.some((e) => e.tipo === 'descuido')) falar('Ele sentiu sua falta e passou aperto.', 6000);
       if (eventos.length) salvar();

@@ -5,9 +5,11 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Color;
 import android.widget.RemoteViews;
 import java.io.IOException;
 import java.io.InputStream;
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 final class Widgets {
@@ -59,9 +61,28 @@ final class Widgets {
             int largura = dir - esq + 1, altura = QUADRO - topo;
             int zoom = Math.max(1, 256 / Math.max(largura, altura));
             Bitmap recorte = Bitmap.createBitmap(folha, x0 + esq, topo, largura, altura);
-            return Bitmap.createScaledBitmap(recorte, largura * zoom, altura * zoom, false);
+            return Bitmap.createScaledBitmap(tingir(recorte, pet.optJSONArray("cor")), largura * zoom, altura * zoom, false);
         } catch (IOException e) {
             throw new IllegalStateException("Sprite ausente no APK: " + pet.optString("id"), e);
         }
+    }
+
+    /** Cores da variante: a mesma matriz 3x4 e a mesma regra do contorno que js/sprites.js usa. */
+    private static Bitmap tingir(Bitmap desenho, JSONArray m) {
+        if (m == null) return desenho;
+        int largura = desenho.getWidth(), altura = desenho.getHeight();
+        int[] px = new int[largura * altura];
+        desenho.getPixels(px, 0, largura, 0, 0, largura, altura);
+        for (int i = 0; i < px.length; i++) {
+            int r = Color.red(px[i]), g = Color.green(px[i]), b = Color.blue(px[i]);
+            if (r + g + b < 130) continue;
+            int[] novo = new int[3];
+            for (int k = 0; k < 3; k++) {
+                double v = m.optDouble(k * 4) * r + m.optDouble(k * 4 + 1) * g + m.optDouble(k * 4 + 2) * b + m.optDouble(k * 4 + 3);
+                novo[k] = (int) Math.max(0, Math.min(255, Math.round(v)));
+            }
+            px[i] = Color.argb(Color.alpha(px[i]), novo[0], novo[1], novo[2]);
+        }
+        return Bitmap.createBitmap(px, largura, altura, Bitmap.Config.ARGB_8888);
     }
 }
