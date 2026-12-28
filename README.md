@@ -4,7 +4,9 @@ Pet virtual de bolso com criaturas originais, no espírito dos bichinhos de mons
 
 ## Instalar no Android
 
-Cada execução do fluxo **APK**, na aba Actions, gera o arquivo `petdigital-apk`. Baixe, extraia e abra o `petdigital.apk` no celular (o Android pede para permitir a instalação por essa fonte).
+Abra a [última release](https://github.com/FelpHendeson/petDigital/releases/latest) no celular, baixe o `petdigital.apk` e instale (o Android pede para permitir a instalação por essa fonte). Instalar por cima da versão anterior mantém o pet.
+
+O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cada execução do fluxo **APK**, na aba Actions, também gera um, para testar antes de publicar.
 
 ## Como se joga
 

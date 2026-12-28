@@ -51,6 +51,7 @@ else
   abrir; espera 'Toque no ovo'; sleep 2
   for _ in $(seq 1 4); do adb shell input tap 540 900; sleep 0.5; done
   adiantar 420 # o ovo quentinho no começo choca em 6 minutos e vira Gotim
+  espera Pronto; sleep 5 # o teclado sobe junto com a janela e muda os botões de lugar
   toca Pronto
 fi
 
