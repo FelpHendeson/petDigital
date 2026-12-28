@@ -75,5 +75,6 @@ adb shell cmd statusbar expand-notifications; sleep 2
 foto 6-notificacao
 adb shell cmd statusbar collapse; sleep 1
 abrir; sleep 4; foto 7-de-volta
-adb logcat -d -s AndroidRuntime | grep -q "FATAL.*" && falhou 'o app quebrou' || true
+adb logcat -d -b crash | tee /tmp/quebras.txt | head -60 # as de outros apps do emulador só aparecem no log
+if grep -q "Process: $APP" /tmp/quebras.txt; then falhou 'o app quebrou'; fi
 echo 'APK atualiza sem perder o pet, avisa e mostra os widgets.'
