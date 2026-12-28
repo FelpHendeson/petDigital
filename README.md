@@ -53,6 +53,7 @@ O servidor é um projeto Supabase. `supabase/migrations/` guarda a estrutura do 
 - **Gravação**: a cada 2 minutos de jogo e ao sair. O app só grava por cima da revisão que conhece.
 - **Conflito**: se outro aparelho salvou e aqui ninguém jogou desde a última gravação, vale o da nuvem. Se houve jogo nos dois, o jogador escolhe.
 - **Login**: o Android entrega um token do Google e o Supabase o troca por uma sessão. `PD.GOOGLE_ID` é o ID do cliente "Web" no Google Cloud; o cliente "Android" usa o pacote `br.felphendeson.petdigital` e o SHA-1 de `debug.keystore`.
+- **Privacidade**: o que é guardado está em [PRIVACIDADE.md](PRIVACIDADE.md), que a tela de login do Google também cita.
 
 ### Sprites
 
