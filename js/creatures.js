@@ -13,7 +13,7 @@
 
   // Números das regras. O Guia do jogo lê daqui, então o texto nunca fica diferente do que acontece.
   PD.REGRAS = {
-    calorMax: 4, calorQuente: 2.5, calorFrio: 0.8,
+    calorMax: 4,
     tolerancia: 20, // minutos com barra zerada até contar como descuido
     adoeceFome: 360, adoeceSujeira: 60, docesSeguidos: 6,
     recuperacao: 30, // minutos de repouso depois do remédio
@@ -94,7 +94,7 @@
   // Rotas de evolução, na ordem em que são testadas: vale a primeira com todas as condições cumpridas.
   // Rota sem condição é o caminho padrão. As contagens são só do estágio atual.
   PD.ROTAS = {
-    ovo: [['fagulim', { calor: 'quente' }], ['nevim', { calor: 'frio' }], ['gotim', {}]],
+    ovo: ['fagulim', 'gotim', 'nevim'].map((id) => [id, { sorteio: id }]),
     fagulim: [['breuzim', { faminto: true }], ['faisquito', { dieta: 'doce' }], ['brasalto', {}]],
     gotim: [['breuzim', { faminto: true }], ['musgoto', { dieta: 'doce' }], ['brasalto', { dieta: 'carne' }], ['marulho', {}]],
     nevim: [['breuzim', { faminto: true }], ['lumico', { dieta: 'doce' }], ['marulho', {}]],

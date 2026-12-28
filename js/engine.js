@@ -23,18 +23,20 @@
     opcoes: { som: true, vibrar: true, avisos: false, ...p.opcoes },
   });
 
-  const NOVIDADES = { variante: 'comum', calor: 1, somaCalor: 0, minOvo: 0, recupera: 0, sabe: false, minFatal: 0, treinosFase: 0 };
+  const NOVIDADES = { variante: 'comum', calor: 1, recupera: 0, sabe: false, minFatal: 0, treinosFase: 0 };
 
   // Traz jogos salvos por versões antigas para o formato atual, sem perder o pet.
   function migrar(p, agora = Date.now()) {
     if (!p || !PD.CRIATURAS[p.id] || !(p.versao >= 1)) return null;
     if (p.versao === 1) p.moedas ??= 30 + p.totalVitorias * 10;
     // O que a versão 3 criou começa do zero: a ausência antes da atualização não conta como abandono.
-    return Object.assign(p, posses(p), { ...NOVIDADES, apelido: '', amuleto: false, visto: agora, ...p, versao: 3 });
+    return Object.assign(p, posses(p), { ...NOVIDADES, bebe: sortearBebe(), apelido: '', amuleto: false, visto: agora, ...p, versao: 3 });
   }
 
   const nomeDe = (p) => p.apelido || PD.CRIATURAS[p.id].nome;
 
+  // O bebê é sorteado quando o ovo aparece e fica guardado nele: fechar e abrir o jogo não muda a sorte.
+  const sortearBebe = (rng = Math.random) => PD.ROTAS.ovo[Math.floor(rng() * PD.ROTAS.ovo.length)][0];
   function sortearVariante(geracao, rng) {
     let sorte = rng() / Math.min(2, 1 + (geracao - 1) * 0.1); // gerações avançadas têm mais chance
     for (const [id, v] of Object.entries(PD.VARIANTES)) if ((sorte -= v.chance) < 0) return id;
@@ -56,6 +58,7 @@
     return {
       ...posses(anterior), ...NOVIDADES,
       variante: sortearVariante(anterior ? anterior.geracao + 1 : 1, rng),
+      bebe: sortearBebe(rng),
       apelido: '', amuleto: false,
       versao: 3, id: 'ovo', relogio: agora, nascidoEm: agora, visto: agora,
       idade: 0, fome: 2, animo: 2, energia: MAX_ENERGIA, coco: 0,
@@ -92,9 +95,8 @@
   }
 
   // ---------- evolução ----------
-  const mediaCalor = (p) => (p.minOvo ? p.somaCalor / p.minOvo : p.calor);
   const TESTES = {
-    calor: (p, v) => (v === 'quente' ? mediaCalor(p) >= R.calorQuente : mediaCalor(p) < R.calorFrio),
+    sorteio: (p, v) => p.bebe === v,
     faminto: (p) => p.fome === 0 || p.animo === 0,
     dieta: (p, v) => (v === 'doce' ? p.doce > p.carne : p.carne > p.doce),
     errosMin: (p, v) => p.erros >= v,
@@ -103,7 +105,7 @@
     treinos: (p, v) => p.treinosFase >= v,
   };
   const TEXTOS = {
-    calor: (v) => (v === 'quente' ? 'Ovo mantido bem quente' : 'Ovo deixado no frio'),
+    sorteio: () => `Na sorte, 1 chance em ${PD.ROTAS.ovo.length}`,
     faminto: () => 'Bebê com fome ou ânimo zerado',
     dieta: (v) => (v === 'doce' ? 'Mais doce do que carne' : 'Mais carne do que doce'),
     errosMin: (v) => `${v} ou mais descuidos`,
@@ -180,7 +182,6 @@
   function passo(p, t, eventos) {
     if (p.id === 'ovo') {
       p.idade += p.calor > 0 ? 2 : 1; // no quentinho o ovo choca duas vezes mais rápido
-      p.minOvo++; p.somaCalor += p.calor;
       p.calor = Math.max(0, p.calor - 1);
       return evoluir(p, eventos);
     }

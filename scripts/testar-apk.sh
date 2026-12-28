@@ -36,12 +36,13 @@ adiantar() { # segundos
 }
 abrir() { adb shell am start -W -n $APP/.MainActivity >/dev/null; }
 
-chocar() { # o ovo quentinho no começo choca em 6 minutos e vira Gotim
+BEBE='Fagulim|Gotim|Nevim' # o ovo sorteia um deles
+chocar() { # quentinho no começo, o ovo choca em 6 minutos
   abrir; espera 'Toque no ovo'; sleep 2
   for _ in $(seq 1 4); do adb shell input tap 540 900; sleep 0.5; done
   adiantar 420
   espera Pronto; sleep 5 # o teclado sobe junto com a janela e muda os botões de lugar
-  toca Pronto; espera Gotim
+  toca Pronto; espera "$BEBE"
 }
 
 if [ -f anterior.apk ]; then
@@ -56,7 +57,7 @@ else
   chocar
 fi
 
-espera Gotim
+espera "$BEBE"
 foto 2-atualizado
 if tem 'Ativar avisos'; then toca 'Ativar avisos'; toca 'Allow|Permitir'
 else # a versão anterior já tinha oferecido: liga em Ajustes, depois de som e vibração
@@ -79,10 +80,10 @@ adb shell dumpsys alarm | grep -q "$APP/.Despertador" || falhou 'nenhum alarme a
 
 # Meia hora à frente, com o jogo fechado: o bebê já está com fome.
 adiantar 1800
-for _ in $(seq 1 30); do adb shell dumpsys notification --noredact | grep -q "android.text=.*Gotim" && break; sleep 1; done
-adb shell dumpsys notification --noredact | grep "android.text=.*Gotim" || falhou 'a notificação não chegou'
+for _ in $(seq 1 30); do adb shell dumpsys notification --noredact | grep -qE "android.text=.*($BEBE)" && break; sleep 1; done
+adb shell dumpsys notification --noredact | grep -E "android.text=.*($BEBE)" || falhou 'a notificação não chegou'
 espera 'Está brilhando' # a nova forma continua surpresa até abrir o jogo
-if tem 'Breuzim|Brasalto|Marulho'; then falhou 'o jogo seguiu rodando fora da tela'; fi
+if tem 'Breuzim|Faisquito|Brasalto|Musgoto|Marulho|Lumico'; then falhou 'o jogo seguiu rodando fora da tela'; fi
 foto 5-widgets-depois
 adb shell cmd statusbar expand-notifications; sleep 2
 foto 6-notificacao
