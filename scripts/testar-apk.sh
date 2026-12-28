@@ -68,7 +68,7 @@ for W in 'Widget do pet' 'Widget com barras'; do
   abrir; toca Fechar
 done
 foto 3-jogo
-toca Guia; toca 'Tempo de vida e morte'; espera 'imortal'; foto 3-guia; toca Fechar
+toca Guia; toca 'Tempo de vida e morte'; espera 'imortal'; foto 3-guia; adb shell input keyevent BACK; sleep 1 # o Fechar fica abaixo da dobra
 toca Evoluções; espera 'Evoluções: '; foto 3-evolucoes; adb shell input keyevent BACK; sleep 1
 adb shell input keyevent HOME; sleep 3
 foto 4-widgets
