@@ -53,8 +53,8 @@ dialog::backdrop { background: #1d1633cc; }
 #janela-corpo div > b { font-weight: 400; font-size: 26px; }
 .linha { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
 .dex { display: grid; gap: 10px; padding: 0; list-style: none; }
-.dex li { display: grid; grid-template-columns: 72px 1fr; gap: 12px; align-items: center; }
-.dex canvas { width: 72px; height: 72px; background: #9ad3c0; border-radius: 8px; }
+.dex li { display: grid; grid-template-columns: 96px 1fr; gap: 12px; align-items: center; }
+.dex canvas { width: 96px; height: 96px; background: #9ad3c0; border-radius: 8px; }
 .dex .oculto canvas { filter: brightness(0); background: none; opacity: .35; }
 .dex b { font-weight: 400; font-size: 26px; }
 .dex p { font-size: 20px; line-height: 1.1; }

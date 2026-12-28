@@ -9,7 +9,8 @@
 
   let pet = carregar();
   let modo = 'casa'; // casa | treino | batalha | evolucao
-  let x = 56, destino = 56, virado = false;
+  const MEIO = (L - T) / 2;
+  let x = MEIO, destino = MEIO, virado = false;
   let anim = null; // { tipo, ini, dur, ... }
   let luta = null, treino = null, fila = [];
   let falaAte = 0;
@@ -256,7 +257,7 @@
       const c = PD.CRIATURAS[id], visto = pet.dex.includes(id);
       const img = document.createElement('canvas');
       img.width = img.height = T;
-      img.getContext('2d').drawImage(PD.sprite(id), 0, 0);
+      PD.desenharSprite(img.getContext('2d'), id, 'normal', 0, 0);
       return el('li', { className: visto ? '' : 'oculto' }, img, el('div', {},
         el('b', {}, visto ? c.nome : '???'),
         p(PD.ESTAGIOS[c.estagio].nome + (visto && id !== 'ovo' ? ` · ${PD.ELEMENTOS[c.elemento].nome}` : '')), p(c.dica)));
@@ -331,15 +332,14 @@
     for (const [a, b] of [[10, 98], [34, 120], [77, 101], [118, 121], [142, 100], [92, 118]]) { ret(a, b, 1, 3, grama); ret(a + 2, b - 1, 1, 4, grama); }
   }
   function figura(id, pose, px, py, vira, branco) {
-    const s = PD.sprite(id, pose);
     ctx.save();
     ctx.translate(Math.round(px) + (vira ? T : 0), Math.round(py));
     if (vira) ctx.scale(-1, 1);
     if (branco) ctx.filter = 'brightness(0) invert(1)';
-    ctx.drawImage(s, 0, 0);
+    PD.desenharSprite(ctx, id, pose, 0, 0);
     ctx.restore();
   }
-  const sombra = (px) => { ret(px + 10, CHAO - 1, 28, 3, '#1d163340'); };
+  const sombra = (id, px) => { const { l } = PD.FOLHAS[id]; ret(px + (T - l) / 2 + 2, CHAO - 1, l - 4, 3, '#1d163340'); };
   function cocos() {
     for (let i = 0; i < pet.coco; i++) {
       const a = [8, 140, 26, 122][i], b = CHAO + 1;
@@ -366,12 +366,12 @@
         if (eu) tremeRival = abalo; else tremeEu = abalo;
       }
       if (eu) poseEu = 'aberta'; else poseRival = 'aberta';
-      if (f < 0.6) tiro = { a: eu ? 104 - f / 0.6 * 60 : 48 + f / 0.6 * 60, cor: CORES_GOLPE[PD.CRIATURAS[eu ? luta.eu.id : luta.rival.id].elemento] };
+      if (f < 0.6) tiro = { a: eu ? 98 - f / 0.6 * 60 : 50 + f / 0.6 * 60, cor: CORES_GOLPE[PD.CRIATURAS[eu ? luta.eu.id : luta.rival.id].elemento] };
     }
     vida(luta.rival, 8, hpRival); vida(luta.eu, 90, hpEu);
-    sombra(6); sombra(106);
-    if (hpRival || Math.floor(t / 80) % 2) figura(luta.rival.id, poseRival, 6 + tremeRival, CHAO - T + 1 - pulo, true);
-    if (hpEu || Math.floor(t / 80) % 2) figura(luta.eu.id, poseEu, 106 + tremeEu, CHAO - T + 1 - (1 - pulo), false);
+    sombra(luta.rival.id, 1); sombra(luta.eu.id, 95);
+    if (hpRival || Math.floor(t / 80) % 2) figura(luta.rival.id, poseRival, 1 + tremeRival, CHAO - T + 1 - pulo, true);
+    if (hpEu || Math.floor(t / 80) % 2) figura(luta.eu.id, poseEu, 95 + tremeEu, CHAO - T + 1 - (1 - pulo), false);
     if (tiro) { ret(tiro.a - 1, 82, 12, 8, tiro.cor); ret(tiro.a + 1, 80, 8, 12, tiro.cor); ret(tiro.a + 2, 83, 6, 6, '#fff'); }
   }
   function cenaTreino(t) {
@@ -380,40 +380,42 @@
     const balanca = f > 0.4 && anim.acertou ? Math.round(Math.sin(t / 40) * 3) : 0;
     ret(38, 66, 4, 46, '#603726'); ret(28 + balanca, 60, 24, 32, '#1d1633'); ret(29 + balanca, 61, 22, 30, '#d6a06a');
     ret(33 + balanca, 68, 14, 14, '#d93a34'); ret(36 + balanca, 71, 8, 8, '#fff'); ret(38 + balanca, 73, 4, 4, '#d93a34');
-    sombra(84 - avanco);
-    figura(pet.id, f ? 'aberta' : 'normal', 84 - avanco, CHAO - T + 1 - (Math.floor(t / 400) % 2), false);
+    sombra(pet.id, 78 - avanco);
+    figura(pet.id, f ? 'aberta' : 'normal', 78 - avanco, CHAO - T + 1 - (Math.floor(t / 400) % 2), false);
   }
   function cenaCasa(t) {
     cocos();
     if (anim?.tipo === 'evoluir') {
       const f = (t - anim.ini) / anim.dur;
       const id = f > 0.75 ? anim.para : f > 0.25 && Math.floor(f * f * 30) % 2 ? anim.para : anim.de;
-      sombra(56);
-      figura(id, 'normal', 56, CHAO - T + 1, false, !calmo && f > 0.2 && f < 0.75);
+      sombra(id, MEIO);
+      figura(id, 'normal', MEIO, CHAO - T + 1, false, !calmo && f > 0.2 && f < 0.75);
       return;
     }
     const dorme = PD.dormindo(pet, Date.now());
     const ovo = pet.id === 'ovo';
+    const { l: larg, a: alt } = PD.FOLHAS[pet.id];
     let pose = dorme || (Math.floor(t / 180) % 23 === 0 && !ovo) ? 'dorme' : 'normal';
     let pulo = Math.floor(t / 500) % 2;
     let dx = 0;
-    if (ovo) { pulo = 0; x = destino = 56; dx = anim?.tipo === 'balanco' ? Math.round(Math.sin(t / 30) * 2) : 0; }
+    if (ovo) { pulo = 0; x = destino = MEIO; if (pet.idade >= 0.5) pose = 'aberta'; dx = anim?.tipo === 'balanco' ? Math.round(Math.sin(t / 30) * 2) : 0; }
     if (anim?.tipo === 'comer') {
       const f = (t - anim.ini) / anim.dur;
       pose = Math.floor(t / 180) % 2 ? 'aberta' : 'normal';
-      virado = false; x = destino = Math.max(24, x); pulo = 0;
+      virado = false; x = destino = Math.max(14, x); pulo = 0;
       const corte = Math.floor(f * 4) * 3;
-      ctx.drawImage(IMG[anim.item], 0, 0, 12, Math.max(0, 12 - corte), Math.round(x) - 9, 88 + corte, 12, Math.max(0, 12 - corte));
+      ctx.drawImage(IMG[anim.item], 0, 0, 12, Math.max(0, 12 - corte), Math.round(x + (T - larg) / 2) - 10, CHAO - 8 - Math.round(alt * 0.4) + corte, 12, Math.max(0, 12 - corte));
     } else if (!dorme && !ovo && !pet.doente && !calmo) {
-      if (Math.abs(destino - x) < 1) { if (Math.random() < 0.012) destino = 8 + Math.random() * 96; }
+      if (Math.abs(destino - x) < 1) { if (Math.random() < 0.012) destino = Math.random() * (L - T); }
       else { virado = destino > x; x += Math.sign(destino - x) * 0.7; pulo = Math.floor(t / 160) % 2 * 2; }
     }
     if (dorme) pulo = 0;
-    sombra(x + dx);
+    sombra(pet.id, x + dx);
+    const bx = x + (T + larg) / 2 - 6, by = Math.max(4, CHAO - alt - 12); // balão ao lado da cabeça
     figura(pet.id, pose, x + dx, CHAO - T + 1 - pulo, virado);
-    if (dorme) { const z = Math.floor(t / 600) % 3; for (let i = 0; i <= z; i++) letraZ(x + 40 + i * 6, 62 - i * 9, 3 + i); }
-    else if (pet.doente) { ret(x + 40, 56, 11, 11, '#fff'); ret(x + 44, 58, 3, 7, '#d93a34'); ret(x + 42, 60, 7, 3, '#d93a34'); }
-    else if (!ovo && (pet.fome === 0 || pet.animo === 0) && Math.floor(t / 400) % 2) { ret(x + 43, 52, 4, 8, '#e02c62'); ret(x + 43, 62, 4, 3, '#e02c62'); }
+    if (dorme) { const z = Math.floor(t / 600) % 3; for (let i = 0; i <= z; i++) letraZ(bx + i * 6, by + 6 - i * 9, 3 + i); }
+    else if (pet.doente) { ret(bx, by, 11, 11, '#fff'); ret(bx + 4, by + 2, 3, 7, '#d93a34'); ret(bx + 2, by + 4, 7, 3, '#d93a34'); }
+    else if (!ovo && (pet.fome === 0 || pet.animo === 0) && Math.floor(t / 400) % 2) { ret(bx + 3, by - 2, 4, 8, '#e02c62'); ret(bx + 3, by + 8, 4, 3, '#e02c62'); }
   }
   function letraZ(a, b, n) { ret(a, b, n + 1, 1, '#fff'); ret(a, b + n, n + 1, 1, '#fff'); for (let i = 0; i < n; i++) ret(a + n - i, b + i, 1, 1, '#fff'); }
 
@@ -457,5 +459,5 @@
   document.addEventListener('visibilitychange', () => (document.hidden ? salvar() : relogio()));
   setInterval(salvar, 15000);
   setInterval(relogio, 500);
-  PD.carregarFolhas().then(() => { relogio(); requestAnimationFrame(quadro); });
+  PD.carregarSprites().then(() => { relogio(); requestAnimationFrame(quadro); });
 })((globalThis.PD ??= {}));

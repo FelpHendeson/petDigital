@@ -27,15 +27,11 @@ O tempo passa também com o app fechado, até no máximo 7 dias por ausência.
 
 - `js/creatures.js`: criaturas, tempos e regras de evolução
 - `js/engine.js`: regras do jogo, sem tela
-- `js/sprites.js`: desenhos em código
+- `js/sprites.js`: carregamento dos desenhos
 - `js/app.js`: tela e animação
 
-### Trocar um sprite por PNG
+### Sprites
 
-Salve em `assets/sprites/<id>.png` as três poses lado a lado (normal, olhos fechados, boca aberta), em quadros quadrados de fundo transparente, olhando para a esquerda. Depois registre em `PD.FOLHAS`, em `js/sprites.js`:
-
-```js
-PD.FOLHAS = { brasalto: 'assets/sprites/brasalto.png' };
-```
+Os desenhos foram gerados no ChatGPT e reduzidos para a grade de pixels do jogo. Cada `assets/sprites/<id>.png` tem 192x64, com três quadros de 64x64 (normal, olhos fechados, boca aberta), fundo transparente, olhando para a esquerda e com os pés na última linha. Ao trocar um deles, atualize também a largura e a altura do desenho em `js/sprites.js`.
 
 A fonte Jersey 10 é distribuída sob a licença OFL (`assets/fonts/OFL.txt`).
