@@ -36,23 +36,24 @@ adiantar() { # segundos
 }
 abrir() { adb shell am start -W -n $APP/.MainActivity >/dev/null; }
 
+chocar() { # o ovo quentinho no começo choca em 6 minutos e vira Gotim
+  abrir; espera 'Toque no ovo'; sleep 2
+  for _ in $(seq 1 4); do adb shell input tap 540 900; sleep 0.5; done
+  adiantar 420
+  espera Pronto; sleep 5 # o teclado sobe junto com a janela e muda os botões de lugar
+  toca Pronto; espera Gotim
+}
+
 if [ -f anterior.apk ]; then
   adb install -r anterior.apk
-  abrir; espera 'Toque no ovo'; sleep 2
-  for _ in $(seq 1 14); do adb shell input tap 540 900; sleep 0.3; done
-  espera Gotim; sleep 5
-  if tem 'text="Pronto"'; then toca Pronto; fi
+  chocar; sleep 3
   foto 1-versao-anterior
   adb shell input keyevent HOME; sleep 2
   adb install -r petdigital.apk
   abrir
 else
   adb install -r petdigital.apk
-  abrir; espera 'Toque no ovo'; sleep 2
-  for _ in $(seq 1 4); do adb shell input tap 540 900; sleep 0.5; done
-  adiantar 420 # o ovo quentinho no começo choca em 6 minutos e vira Gotim
-  espera Pronto; sleep 5 # o teclado sobe junto com a janela e muda os botões de lugar
-  toca Pronto
+  chocar
 fi
 
 espera Gotim
