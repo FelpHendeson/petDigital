@@ -11,8 +11,8 @@ body {
   width: 100%; max-width: 440px; display: grid; gap: 14px;
   padding: max(16px, env(safe-area-inset-top)) 16px max(16px, env(safe-area-inset-bottom));
 }
-.topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 12px; }
-#ficha { flex: 1; text-align: right; }
+.topo { display: grid; grid-template: 'nome moedas ajustes guia' 'ficha moedas ajustes guia' / 1fr auto auto auto; align-items: center; column-gap: 12px; }
+#nome { grid-area: nome; line-height: 1; } #ficha { grid-area: ficha; } #moedas { grid-area: moedas; } #ajustes { grid-area: ajustes; } #guia { grid-area: guia; }
 #moedas { font-size: 21px; white-space: nowrap; }
 #moedas::before { content: ''; display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 50%; background: #fff3a0; border: 3px solid var(--tinta); vertical-align: -2px; }
 h1 { font-size: 40px; font-weight: 400; line-height: 1.1; }
@@ -86,11 +86,24 @@ details { background: #fff; border-radius: 8px; }
 summary { padding: 11px 12px; font-size: 25px; cursor: pointer; }
 details ul { padding: 0 14px 12px 30px; display: grid; gap: 7px; font-size: 21px; }
 .tempo { text-align: center; font-size: 20px; color: var(--fosco); min-height: 1.15em; margin-top: -8px; }
-#guia { width: 38px; height: 38px; font-size: 28px; line-height: 1; background: var(--tinta); color: #fff; border-radius: 50%; align-self: center; }
+#guia, #ajustes { width: 38px; height: 38px; font-size: 28px; line-height: 1; background: var(--tinta); color: #fff; border-radius: 50%; align-self: center; }
+#ajustes { background: none; display: grid; place-items: center; margin-right: -6px; }
+#ajustes.pede { background: var(--rubro); }
+#ajustes canvas { width: 30px; height: 30px; }
+.dupla { display: grid; gap: 3px; width: 100%; }
+.dupla b { font-weight: 400; font-size: 25px; line-height: 1; }
+.dupla small { font-size: 19px; line-height: 1.1; }
+.grade { display: grid; gap: 10px; }
+.par { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; align-items: center; justify-items: center; gap: 4px; font-size: 30px; }
+.par .retrato { width: 100%; max-width: 96px; height: auto; background: #9ad3c0; border-radius: 8px; }
+.par .retrato.oculto { filter: brightness(0); opacity: .45; background: none; }
+.par small { font-size: 19px; line-height: 1; text-align: center; align-self: start; }
 .ataques { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .ataques .opcao { display: grid; align-content: start; gap: 3px; padding: 8px 8px 7px; min-height: 76px; }
 .ataques b { font-weight: 400; font-size: 24px; line-height: 1; }
 .ataques small { font-size: 18px; line-height: 1.05; color: var(--fosco); }
+.muitos .opcao { min-height: 0; padding: 6px 6px 5px; }
+.muitos small { font-size: 17px; line-height: 1; }
 #ataques-extra .opcao { min-height: 0; background: var(--sombra); box-shadow: 0 4px 0 #a56a10; }
 #ataques-extra .opcao small { color: var(--tinta); }
 .regioes { display: grid; gap: 22px; }
@@ -123,4 +136,4 @@ details ul { padding: 0 14px 12px 30px; display: grid; gap: 7px; font-size: 21px
 input { font: inherit; font-size: 26px; width: 100%; padding: 8px 10px; border: 3px solid var(--tinta); border-radius: 8px; background: #fff; color: inherit; user-select: text; -webkit-user-select: text; }
 .fatos { display: grid; grid-template-columns: auto auto; gap: 4px 12px; }
 .fatos dd { font-weight: 400; text-align: right; }
-@media (max-height: 700px) { .aparelho { max-width: 340px; gap: 8px; } .acoes button { min-height: 0; padding: 4px 2px 3px; gap: 1px; font-size: 17px; } .acoes canvas { width: 24px; height: 24px; } .acoes { gap: 7px 6px; } .fala { min-height: 1.2em; } .tempo { margin-top: -6px; font-size: 18px; } .topo { gap: 6px 10px; } h1 { font-size: 34px; } .mira { gap: 8px; } .ataques { gap: 7px; } .ataques .opcao { min-height: 0; padding: 6px; } .ataques b { font-size: 21px; } .ataques small, #ataques-info { font-size: 17px; } .medidores { margin-bottom: 8px; } .aparelho { padding-block: 10px; } }
+@media (max-height: 700px) { .aparelho { max-width: 340px; gap: 8px; } .acoes button { min-height: 0; padding: 4px 2px 3px; gap: 1px; font-size: 17px; } .acoes canvas { width: 24px; height: 24px; } .acoes { gap: 7px 6px; } .fala { min-height: 1.2em; } .tempo { margin-top: -6px; font-size: 18px; } h1 { font-size: 30px; } #ficha { font-size: 18px; line-height: 1; } .mira { gap: 8px; } .ataques { gap: 7px; } .ataques .opcao { min-height: 0; padding: 6px; } .ataques b { font-size: 21px; } .ataques small, #ataques-info { font-size: 17px; } .medidores { margin-bottom: 8px; } .aparelho { padding-block: 10px; } }

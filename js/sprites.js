@@ -43,6 +43,12 @@
     leviatar: { src: 'assets/sprites/leviatar.png', l: 59, a: 62 },
     celestiel: { src: 'assets/sprites/celestiel.png', l: 62, a: 59 },
     umbralis: { src: 'assets/sprites/umbralis.png', l: 56, a: 62 },
+    geiserion: { src: 'assets/sprites/geiserion.png', l: 62, a: 60 },
+    queimandra: { src: 'assets/sprites/queimandra.png', l: 62, a: 47 },
+    crepuscor: { src: 'assets/sprites/crepuscor.png', l: 60, a: 62 },
+    umbravo: { src: 'assets/sprites/umbravo.png', l: 62, a: 55 },
+    tempestral: { src: 'assets/sprites/tempestral.png', l: 62, a: 55 },
+    florastrio: { src: 'assets/sprites/florastrio.png', l: 54, a: 62 },
   };
 
   const imagens = {};

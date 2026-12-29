@@ -54,6 +54,7 @@
     loja: '............|.kkkkkkkkkk.|krwrwrwrwrwk|krwrwrwrwrwk|krwrwrwrwrwk|.kkkkkkkkkk.|.kyyyyyyyyk.|.kycckyykyk.|.kycckyykyk.|.kyyyyyykyk.|.kkkkkkkkkk.|............',
     mochila: '....kkkk....|...k....k...|..kkkkkkkk..|.knnnnnnnnk.|.knnnnnnnnk.|knkkkkkkkknk|knknnyynnknk|knknnyynnknk|knkkkkkkkknk|knnnnnnnnnnk|knnnnnnnnnnk|.kkkkkkkkkk.',
     missoes: '.k..........|.kkkkkkk....|.krrrrrrkkk.|.krrwwrrrrk.|.krwwwwrrrk.|.krrwwrrrrk.|.krrrrrrrrk.|.kkkrrrrrrk.|.k..kkkkkkk.|.k..........|.k..........|.k..........',
+    equipe: '............|..kk.kk.....|.kpk.kpk.kk.|.kppkppkkgk.|.kpppppkkggk|kpkppkppkggk|kpppppppkgkg|kppkkpppkggk|.kpppppkkggk|.kpkkkpkgkgk|.kkk.kkkkkkk|............',
     ajustes: '....kkkk....|..kkksskkk..|.kssksskssk.|.kssssssssk.|kkssskkssskk|kssskwwksssk|kssskwwksssk|kkssskkssskk|.kssssssssk.|.kssksskssk.|..kkksskkk..|....kkkk....',
     fruta: '......kk....|.....kgk....|....kgkkk...|...kkkyyykk.|..kyyyyyyyyk|..kyyykyyyyk|.kyyykkyyyyk|.kyykkkkyyok|.kyyyykkyyok|..kyyykyyok.|..kkyyyook..|....kkkkk...',
     bola: '....kkkk....|..kkbbbbkk..|.kbbwbbbbbk.|.kbwwbbbbbk.|kbbwbbbbbbbk|kyyyyyyyyyyk|kwwwwwwwwwsk|kwwwwwwwwwsk|.kwwwwwwwsk.|.kwwwwwwssk.|..kkwwsskk..|....kkkk....',
@@ -80,7 +81,7 @@
     ['treino', 'Treinar', iniciarTreino], ['aventura', 'Aventura', () => abrirAventura()],
     ['missoes', 'Missões', () => abrirMissoes()], ['loja', 'Loja', abrirLoja],
     ['mochila', 'Mochila', abrirMochila], ['album', 'Evoluções', () => abrirMapa()],
-    ['ficha', 'Ficha', abrirFicha], ['ajustes', 'Ajustes', abrirAjustes],
+    ['ficha', 'Ficha', abrirFicha], ['equipe', 'Equipe', () => abrirEquipe()],
   ];
   const CUIDADOS = ['carne', 'doce', 'limpar', 'remedio', 'treino']; // estes acordam o pet
   $('guia').onclick = () => { if (modo === 'casa' && !anim) { som('toque'); abrirGuia(); } };
@@ -98,6 +99,10 @@
     botoes[id] = b;
     $('acoes').append(b);
   }
+
+  botoes.ajustes = $('ajustes');
+  $('ajustes').append(icone('ajustes'));
+  $('ajustes').onclick = () => { if (modo === 'casa' && !anim) { som('toque'); abrirAjustes(); } };
 
   function falar(msg, ms = 3500) { $('fala').textContent = msg; falaAte = Date.now() + ms; }
 
@@ -160,6 +165,7 @@
     botoes.remedio.classList.toggle('pede', pet.doente);
     botoes.missoes.classList.toggle('pede', PD.temPresente(pet, Date.now()));
     botoes.aventura.classList.toggle('pede', !pet.opcoes.tutorial.includes('aventura') && !['ovo', 'bebe'].includes(c.estagio));
+    botoes.equipe.classList.toggle('pede', pet.equipe.some((g) => PD.jaVoltou(g, Date.now())) || (!pet.opcoes.tutorial.includes('equipe') && !['ovo', 'bebe'].includes(c.estagio)));
     botoes.ajustes.classList.toggle('pede', !!versaoNova || !!PD.nuvem.conta()?.expirou);
     if (modo === 'casa' && Date.now() > falaAte) {
       const h = humor();
@@ -209,8 +215,8 @@
       fim() {
         modo = 'casa';
         vibrar(300);
-        falar(e.de === 'ovo' ? `O ovo chocou! É um ${PD.CRIATURAS[e.para].nome}!` : `Evoluiu para ${PD.CRIATURAS[e.para].nome}!`, 6000);
-        if (e.de === 'ovo') batizar(`Seu ${PD.CRIATURAS[e.para].nome} nasceu!`);
+        falar(e.fusao ? `A fusão deu certo! Nasceu ${PD.CRIATURAS[e.para].nome}!` : e.de === 'ovo' ? `O ovo chocou! É um ${PD.CRIATURAS[e.para].nome}!` : `Evoluiu para ${PD.CRIATURAS[e.para].nome}!`, 6000);
+        if (e.de === 'ovo' || e.fusao) batizar(`Seu ${PD.CRIATURAS[e.para].nome} nasceu!`);
       },
     };
     falar('Algo está acontecendo...', 9000);
@@ -228,7 +234,7 @@
       p(causa === 'abandono'
         ? `Ninguém apareceu por mais de uma semana. ${quem} cansou de esperar, voltou para o mundo digital e deixou um ovo, sem herança.`
         : `A doença ficou sem remédio por dois dias. ${quem} voltou para o mundo digital e deixou um ovo, sem herança.`),
-      p('A lembrança está guardada no Memorial, em Evoluções.'), fechar('Cuidar do ovo')]);
+      p(`A lembrança está guardada no Memorial, em Evoluções.${pet.equipe.length ? ' Quem está guardado na Equipe continua lá.' : ''}`), fechar('Cuidar do ovo')]);
   }
 
   // ---------- barra de mira ----------
@@ -309,6 +315,7 @@
     $('painel').hidden = $('mira').hidden = true; $('ataques').hidden = false;
     $('ataques-info').textContent = info;
     $('ataques-lista').replaceChildren(...lista);
+    $('ataques').classList.toggle('muitos', lista.length > 4);
     $('ataques-extra').replaceChildren(...extra);
   }
   const confianca = () => `Confiança: ${luta.confianca} de ${PD.AVENTURA.confianca}`;
@@ -321,17 +328,17 @@
     if (aliado) extra.push(jogada(`Chamar ${PD.CRIATURAS[aliado.id].nome}`, aliado.usado ? 'Já ajudou nesta luta.' : 'Não gasta a sua vez.', chamar, aliado.usado));
     mostrarJogadas(
       `Rival: ${PD.ELEMENTOS[c.elemento].nome} (${sinal(PD.vantagemElemento(eu.id, rival.id))}), ${PD.TIPOS[c.tipo].nome} (${sinal(PD.vantagemTipo(eu.id, rival.id))}). Sua carga: ${eu.carga} de ${PD.CARGA_MAX}.`,
-      PD.ataques(eu.id).map((a) => jogada(a.nome, a.falta ? `Aprende como ${a.falta}` : `${a.custo ? `Gasta ${a.custo}. ` : ''}${a.desc}`, () => mirarAtaque(a), !!a.falta || a.custo > eu.carga)), extra);
+      PD.ataques(eu.id, eu.herdados).map((a) => jogada(a.nome, a.falta ? `Aprende como ${a.falta}` : `${a.custo ? `Gasta ${a.custo}. ` : ''}${a.desc}`, () => mirarAtaque(a), !!a.falta || a.custo > eu.carga)), extra);
   }
 
   // Mostra o turno por partes: primeiro o nosso golpe, depois o do rival.
   const foto = (b) => ({ eu: b.eu.hp, rival: b.rival.hp });
-  function nossoGolpe(b, r, antes, titulo, depois, aliado) {
+  function nossoGolpe(b, r, antes, titulo, depois, { aliado, de } = {}) {
     esconderJogadas();
     som('golpe');
     salvar();
     falar([`${titulo}: ${r.meu.dano} de dano!`, ...r.meu.notas, ...(r.queimaRival ? [`O fogo tirou mais ${r.queimaRival}.`] : []), ...(r.furia ? ['O chefe se enfureceu!'] : [])].join(' '), 9000);
-    anim = { tipo: 'tiro', quem: 'eu', aliado, antes, depois: r.meio, ini: performance.now(), dur: 1100, fim: depois };
+    anim = { tipo: 'tiro', quem: 'eu', aliado, de, antes, depois: r.meio, ini: performance.now(), dur: 1100, fim: depois };
   }
   function vezDele(b, r) {
     if (!r.dele) {
@@ -350,13 +357,13 @@
       const b = luta, antes = foto(b);
       // Alvos estreitos perdoam menos: o erro é medido em relação ao tamanho do alvo.
       const r = PD.golpear(pet, b, ataque.id, 1 - (erro * 2 * 0.16) / largura);
-      nossoGolpe(b, r, antes, ataque.nome, () => vezDele(b, r));
+      nossoGolpe(b, r, antes, ataque.nome, () => vezDele(b, r), { de: ataque.de });
     });
   }
   function chamar() {
     const b = luta, antes = foto(b), { id } = b.aliado, r = PD.chamarAliado(pet, b);
     if (!r.ok) return falar(r.msg);
-    nossoGolpe(b, r, antes, `${PD.CRIATURAS[id].nome} usa ${PD.golpeAliado(id).nome}`, () => (b.fim ? acabou(b, r) : escolherAtaque()), id);
+    nossoGolpe(b, r, antes, `${PD.CRIATURAS[id].nome} usa ${PD.golpeAliado(id).nome}`, () => (b.fim ? acabou(b, r) : escolherAtaque()), { aliado: id });
   }
 
   function conversar() {
@@ -488,6 +495,8 @@
         p([PD.ESTAGIOS[c.estagio].nome, ...(id === 'ovo' ? [] : [PD.ELEMENTOS[c.elemento].nome, PD.TIPOS[c.tipo].nome])].join(' · ')))),
     ];
     if (cores.length) partes.push(el('div', { className: 'cores' }, ...cores.map((v) => el('div', {}, retrato(id, true, v), el('small', {}, PD.VARIANTES[v].nome)))));
+    if (PD.FUSOES[id]) partes.push(el('h3', {}, 'Como chegar'), p('Fusão de dois pets Supremos ou Lendários, na Equipe:'),
+      el('ul', { className: 'rotas' }, ...PD.FUSOES[id].map((par) => el('li', {}, par.map((e) => PD.ELEMENTOS[e].nome).join(' + ')))));
     if (vem.length) partes.push(el('h3', {}, 'Como chegar'), lista(vem));
     if (PD.ROTAS[id]) partes.push(el('h3', {}, 'Evolui para'), lista(PD.ROTAS[id].map((rota) => [rota[0], rota])));
     partes.push(opcao(`Memorial (${pet.memorias.length})`, abrirMemorial), fechar('Fechar'));
@@ -497,8 +506,8 @@
   }
 
   function abrirMemorial() {
-    const CAUSAS = { despedida: 'despediu-se', 'doença': 'adoeceu', abandono: 'cansou de esperar' };
-    const itens = pet.memorias.map((m) => el('li', {}, retrato(m.id, true, m.variante), el('div', {}, el('b', {}, m.nome),
+    const CAUSAS = { despedida: 'despediu-se', 'doença': 'adoeceu', abandono: 'cansou de esperar', 'fusão': 'uniu-se em fusão' };
+    const itens = pet.memorias.map((m) => el('li', {}, retrato(m.id, true, m.cor ?? m.variante), el('div', {}, el('b', {}, m.nome),
       el('small', {}, `${PD.CRIATURAS[m.id].nome}, geração ${m.geracao}. Viveu ${plural(m.dias, 'dia')}, ${plural(m.vitorias, 'vitória')} e ${CAUSAS[m.causa]}.`))));
     abrir('Memorial', [p(itens.length ? 'Quem já passou por aqui:' : 'Ninguém partiu ainda. Quando acontecer, a lembrança fica aqui.'),
       el('ul', { className: 'lista' }, ...itens), opcao('Voltar às evoluções', () => abrirMapa()), fechar('Fechar')]);
@@ -509,14 +518,15 @@
     if (min < 1) return 'menos de 1 min';
     if (min < 60) return `${Math.floor(min)} min`;
     if (min < 1440) return `${Math.floor(min / 60)} h`;
-    return `${Math.floor(min / 1440)} d ${Math.floor((min % 1440) / 60)} h`;
+    const dias = Math.floor(min / 1440), horas = Math.floor((min % 1440) / 60);
+    return `${dias} d${horas ? ` ${horas} h` : ''}`;
   }
   const fatos = (pares) => el('dl', { className: 'fatos' }, ...pares.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, String(v))]));
   function abrirFicha() {
     const c = PD.CRIATURAS[pet.id], t = PD.tempos(pet), ovo = pet.id === 'ovo', partes = [];
     if (ovo) {
       partes.push(fatos([['Choca em', duracao(t.evolui)], ['Calor agora', `${pet.calor} de ${PD.REGRAS.calorMax}`],
-        ['Casca', PD.OVOS[pet.ovo].nome], ['Variante', PD.VARIANTES[pet.variante].nome], ['Geração', pet.geracao], ...(pet.heranca ? [['Herança', `poder +${pet.heranca}`]] : [])]), p(sorteioDe(pet.ovo)));
+        ['Casca', PD.OVOS[pet.ovo].nome], ['Variante', PD.VARIANTES[pet.variante].nome], ['Geração', pet.geracao], ...(pet.pais ? [['Filho de', pet.pais.join(' e ')]] : []), ...(pet.heranca ? [['Herança', `poder +${pet.heranca}`]] : [])]), p(sorteioDe(pet.ovo)));
       if (pet.ovo === 'comum' && Object.keys(pet.ninho).length) partes.push(opcao('Trocar por um ovo do Ninho', () => abrirNinho()));
     } else {
       partes.push(el('h3', {}, 'Agora'), fatos([
@@ -533,8 +543,10 @@
           el('ul', { className: 'rotas' }, ...PD.ROTAS[pet.id].map((r) => el('li', { className: r === rota ? 'certa' : '' }, el('b', {}, conhecido(r[0])),
             ...(Object.keys(r[1]).length ? PD.requisitos(r, pet).map((q) => el('span', { className: q.ok ? 'ok' : 'falta' }, q.texto + (q.feito === null ? '' : ` (${q.feito})`))) : ['Caminho padrão'])))));
       } else partes.push(p('Está na forma final.'));
+      const herdados = PD.ataques(pet.id, pet.herdados).filter((a) => a.de).map((a) => a.nome);
       partes.push(el('h3', {}, 'Quem é'), fatos([
         ['Espécie', c.nome], ['Elemento', PD.ELEMENTOS[c.elemento].nome], ['Tipo', PD.TIPOS[c.tipo].nome], ['Variante', PD.VARIANTES[pet.variante].nome],
+        ...(pet.cor ? [['Cor', 'mistura dos pais']] : []), ...(pet.pais ? [['Veio de', pet.pais.join(' e ')]] : []), ...(herdados.length ? [['Golpes herdados', herdados.join(', ')]] : []),
         ['Geração', pet.geracao], ['Idade', duracao((Date.now() - pet.nascidoEm) / 60000)],
         ['Batalhas', `${pet.totalVitorias} de ${pet.totalBatalhas} vencidas`], ['Treinos', pet.treinos],
         ...(pet.heranca ? [['Herança', `poder +${pet.heranca}`]] : []),
@@ -546,6 +558,7 @@
   function confirmarOvo() {
     const quem = nome(), heranca = PD.herancaDe(pet);
     abrir(`Despedir-se de ${quem}?`, [
+      ...(PD.podeAbrirOvo(pet).ok ? [p('Quer ficar com os dois? Guarde-o na Equipe e choque outro ovo sem se despedir.'), opcao(`Guardar ${quem} na Equipe`, abrirOutroOvo)] : []),
       p(`${quem} vai embora de vez e deixa um ovo ${heranca ? `que herda poder +${heranca}` : 'sem herança: ela só vem a partir do estágio Campeão'}. Não dá para desfazer.`),
       p('Moedas, itens, cenários, aliados, Aventura e evoluções descobertas ficam com você.'),
       ...(Object.keys(pet.ninho).length ? [p('Escolha qual ovo chocar. A herança vale para qualquer um.')] : []),
@@ -639,6 +652,7 @@
   }
 
   function sorteioDe(ovo) {
+    if (ovo === 'familia') return 'Quase sempre nasce com o elemento de um dos pais. As cores e os golpes vêm dos dois.';
     if (ovo === 'raro') return 'Qualquer um dos seis bebês, sempre com uma variante de cor.';
     const [[bebe]] = Object.entries(PD.OVOS[ovo].bebes).sort((a, b) => b[1] - a[1]);
     return ovo === 'comum' ? 'Fagulim, Gotim ou Nevim, com a mesma chance.' : `${Math.round(PD.chanceBebe(ovo, bebe) * 100)}% de chance de ${PD.CRIATURAS[bebe].nome}. Senão, um dos outros cinco bebês.`;
@@ -654,13 +668,140 @@
         agir(r);
       })] : [])));
     abrir('Ninho', [p(typeof recado === 'string' ? recado : !itens.length ? 'Nenhum ovo guardado. Eles vêm dos chefes e, com sorte, dos rivais da Aventura.'
-      : podeTrocar ? 'Troque o ovo comum que está chocando por um destes. A herança continua.' : 'Eles esperam aqui. Para chocar um, vá em Ficha e toque em Começar outro ovo.'),
+      : podeTrocar ? 'Troque o ovo comum que está chocando por um destes. A herança continua.' : 'Eles esperam aqui. Para chocar um, abra a Equipe e toque em Chocar outro ovo, ou despeça-se na Ficha.'),
       el('ul', { className: 'lista' }, ...itens), opcao('Voltar ao mapa', () => abrirAventura()), fechar('Fechar')], 'ninho');
+  }
+
+  // ---------- equipe ----------
+  const elementoDe = (q) => PD.ELEMENTOS[PD.CRIATURAS[q.id].elemento].nome;
+  const resumo = (q) => (q.id === 'ovo' ? (q.ovo === 'familia' ? `Filhote de ${q.pais.join(' e ')}` : PD.OVOS[q.ovo].nome) : `${PD.ESTAGIOS[PD.CRIATURAS[q.id].estagio].nome} de ${elementoDe(q)}, poder ${PD.poderTotal(q)}`);
+  const daqui = (t) => duracao((t - Date.now()) / 60000);
+  const viagemDe = (g) => (PD.jaVoltou(g, Date.now()) ? 'Voltou da expedição!' : `Em ${PD.REGIOES[g.viagem.regiao].nome}, volta em ${daqui(g.viagem.volta)}`);
+  // Botão com o motivo embaixo quando não dá.
+  function acao(titulo, pode, texto, onclick) {
+    const b = opcao('', () => { som('toque'); onclick(); }, { className: 'opcao dupla', disabled: !pode.ok });
+    b.append(el('b', {}, titulo), el('small', {}, pode.ok ? texto : pode.msg));
+    return b;
+  }
+  // Põe na tela o pet que a regra devolveu.
+  function assumir(r, reabrir) {
+    if (!r.ok) { agir(r); return reabrir(r.msg); }
+    pet = r.pet;
+    fila = [];
+    x = destino = MEIO;
+    $('janela').close();
+    agir(r);
+    PD.sincronizar();
+  }
+
+  function abrirEquipe(recado) {
+    const partes = [];
+    if (!pet.opcoes.tutorial.includes('equipe')) {
+      pet.opcoes.tutorial.push('equipe');
+      salvar(false);
+      partes.push(p('Agora cabem vários pets. Um fica com você e os outros descansam: guardados, não sentem fome, não adoecem e não envelhecem.'),
+        p('Daqui saem expedições, filhotes e fusões.'));
+    }
+    if (typeof recado === 'string') partes.push(p(recado));
+    const item = (q, texto, botao) => el('li', {}, retrato(q.id, true, PD.tinta(q)), el('div', {}, el('b', {}, PD.nomeDe(q)), el('small', {}, resumo(q)), ...(texto ? [el('small', {}, texto)] : [])), botao);
+    partes.push(el('h3', {}, 'Com você'), el('ul', { className: 'lista' }, item(pet, '', opcao('Ficha', abrirFicha))),
+      el('h3', {}, `Guardados: ${pet.equipe.length} de ${PD.EQUIPE.vagas}`));
+    if (pet.equipe.length) {
+      partes.push(el('ul', { className: 'lista' }, ...pet.equipe.map((g, i) => item(g, g.viagem ? viagemDe(g) : '',
+        PD.jaVoltou(g, Date.now()) ? opcao('Receber', () => receberViagem(i)) : opcao('Ver', () => abrirMembro(i), { ariaLabel: `Ver ${PD.nomeDe(g)}` })))));
+    } else partes.push(p('Ninguém ainda. Guarde o seu pet e choque outro ovo para começar a equipe.'));
+    partes.push(acao('Chocar outro ovo', PD.podeAbrirOvo(pet), `${nome()} vai descansar na Equipe.`, abrirOutroOvo), fechar('Fechar'));
+    abrir('Equipe', partes, 'equipe');
+  }
+  function abrirOutroOvo(recado) {
+    abrir('Chocar outro ovo', [
+      p(typeof recado === 'string' ? recado : `${nome()} fica guardado e você pode trocar quando quiser. O ovo novo começa uma família do zero, sem herança.`),
+      ...['comum', ...Object.keys(pet.ninho)].map((ovo) => acao(ovo === 'comum' ? PD.OVOS.comum.nome : `${PD.OVOS[ovo].nome} (tem ${pet.ninho[ovo]})`, { ok: true }, sorteioDe(ovo),
+        () => assumir(PD.chocarOutro(pet, ovo, Date.now()), abrirOutroOvo))),
+      opcao('Voltar à equipe', () => abrirEquipe()), fechar('Fechar')], 'outro-ovo');
+  }
+  function receberViagem(i) {
+    const r = PD.recolher(pet, i, Date.now());
+    agir(r, 'moeda');
+    const g = pet.equipe[i];
+    if (!r.ok) return abrirEquipe(r.msg);
+    abrir('De volta!', [el('div', { className: 'detalhe' }, retrato(g.id, true, PD.tinta(g)), p(r.msg)),
+      acao('Mandar de novo', PD.podeViajar(pet, g), 'Escolher destino e duração.', () => abrirViagem(i)), opcao('Voltar à equipe', () => abrirEquipe()), fechar('Fechar')], 'viagem');
+  }
+
+  function abrirMembro(i, recado) {
+    const g = pet.equipe[i], agora = Date.now(), quem = PD.nomeDe(g), ovo = g.id === 'ovo', eu = nome(), partes = [];
+    partes.push(el('div', { className: 'detalhe' }, retrato(g.id, true, PD.tinta(g)), el('div', {}, el('h2', {}, quem), p(resumo(g)))));
+    if (typeof recado === 'string') partes.push(p(recado));
+    if (g.viagem) {
+      partes.push(p(viagemDe(g)), opcao('Chamar de volta sem prêmio', () => { const r = PD.chamarDeVolta(pet, i); agir(r); abrirMembro(i, r.msg); }));
+    } else {
+      partes.push(el('div', { className: 'grade' },
+        acao(ovo ? 'Chocar agora' : 'Trazer para perto', pet.doente ? { ok: false, msg: `${eu} está doente. Dê remédio primeiro.` } : { ok: true }, `${eu} vai descansar no lugar dele.`, () => assumir(PD.trocarPet(pet, i, Date.now()), (m) => abrirMembro(i, m))),
+        ...(ovo ? [] : [
+          acao('Mandar em expedição', PD.podeViajar(pet, g), 'Ele sai sozinho e volta com moedas e itens.', () => abrirViagem(i)),
+          ...(pet.id === 'ovo' ? [] : [
+            acao(`Ter um filhote com ${eu}`, PD.podeTerFilhote(pet, g, agora), 'Um ovo com as cores e os golpes dos dois.', () => abrirFilhote(i)),
+            acao(`Fundir com ${eu}`, PD.podeFundir(pet, g), 'Os dois viram uma forma exclusiva.', () => abrirFusao(i)),
+          ]),
+        ])));
+    }
+    partes.push(opcao('Voltar à equipe', () => abrirEquipe()), fechar('Fechar'));
+    abrir('Equipe', partes, `membro-${i}`);
+  }
+
+  // Conta de somar com retratos: um + outro = resultado.
+  function somaDe(g, id, visto, cor, texto) {
+    const com = (r, t) => el('div', { className: 'grade' }, r, el('small', {}, t));
+    return el('div', { className: 'par' }, com(retrato(pet.id, true, PD.tinta(pet)), nome()), '+', com(retrato(g.id, true, PD.tinta(g)), PD.nomeDe(g)), '=', com(retrato(id, visto, cor), texto));
+  }
+  function abrirFilhote(i) {
+    const g = pet.equipe[i], heranca = PD.herancaDoFilhote(pet, g);
+    abrir('Ter um filhote', [somaDe(g, 'ovo', true, PD.misturarCores(pet, g), 'Ovo'),
+      p('O filhote mistura as cores dos dois e aprende um golpe de cada um. Os pais continuam com você.'),
+      p(`Geração ${Math.max(pet.geracao, g.geracao) + 1}, ${heranca ? `com herança de poder +${heranca}` : 'sem herança'}. Depois os pais descansam ${duracao(PD.EQUIPE.descansoFilhote * 60 / pet.velocidade)} antes de ter outro.`),
+      opcao('Ter o filhote', () => {
+        const r = PD.terFilhote(pet, i, Date.now());
+        agir(r, 'evoluir');
+        if (!r.ok) return abrirMembro(i, r.msg);
+        abrirEquipe(`${r.msg} Ele espera aqui: toque em Ver para chocar.`);
+      }), opcao('Agora não', () => abrirMembro(i))], 'filhote');
+  }
+  function abrirFusao(i) {
+    const g = pet.equipe[i], id = PD.formaDaFusao(pet, g), visto = pet.dex.includes(id), poder = PD.CRIATURAS[id].base + PD.poderDaFusao(pet, g) + Math.max(pet.heranca, g.heranca);
+    abrir('Fundir os dois?', [somaDe(g, id, visto, undefined, visto ? PD.CRIATURAS[id].nome : '???'),
+      p(`${nome()} e ${PD.nomeDe(g)} viram um só, de ${PD.ELEMENTOS[PD.CRIATURAS[id].elemento].nome}, com poder ${poder} e os golpes próprios dos dois.`),
+      p('Os dois deixam de existir separados e não dá para desfazer. A lembrança deles fica no Memorial.'),
+      opcao('Fundir de vez', () => {
+        const de = pet.id, r = PD.fundir(pet, i, Date.now());
+        if (!r.ok) { agir(r); return abrirMembro(i, r.msg); }
+        assumir(r);
+        fila.push({ tipo: 'evoluiu', de, para: pet.id, fusao: true });
+        proximaEvolucao();
+      }), opcao('Agora não', () => abrirMembro(i))], 'fusao');
+  }
+
+  let duracaoEscolhida = 'curta';
+  function abrirViagem(i, recado) {
+    const g = pet.equipe[i], d = PD.EXPEDICOES[duracaoEscolhida], pct = (n) => `${Math.round(n * 100)}%`, ritmo = pet.velocidade;
+    const tempo = (id) => duracao(PD.EXPEDICOES[id].horas * 60 / ritmo);
+    abrir(`Expedição de ${PD.nomeDe(g)}`, [
+      ...(typeof recado === 'string' ? [p(recado)] : []),
+      escolha(Object.entries(PD.EXPEDICOES).map(([id, e]) => [id, tempo(id)]), duracaoEscolhida, (v) => { duracaoEscolhida = v; abrirViagem(i); }),
+      p(`Traz moedas, ${d.itens < 1 ? `${pct(d.itens)} de chance de um item` : plural(d.itens, 'item').replace('items', 'itens')} e ${pct(d.ovo)} de chance de um ovo do elemento da região. Até ${PD.EQUIPE.viagens} pets viajam ao mesmo tempo.`),
+      el('div', { className: 'grade' }, ...Object.keys(PD.REGIOES).filter((id) => PD.regiao(pet, id).aberta).map((id) => acao(PD.REGIOES[id].nome, PD.podeIrPara(pet, g, id),
+        `${PD.moedasDaViagem(g, id, duracaoEscolhida)} moedas${PD.temBonus(g, id) ? ', com vantagem de elemento' : ''}`, () => {
+          const r = PD.enviar(pet, i, id, duracaoEscolhida, Date.now());
+          agir(r);
+          if (r.ok) { PD.sincronizar(); abrirEquipe(r.msg); } else abrirViagem(i, r.msg);
+        }))),
+      p('Vencer um chefe na Aventura abre outro destino.'),
+      opcao('Voltar', () => abrirMembro(i)), fechar('Fechar')], 'expedicao');
   }
 
   // ---------- guia ----------
   function abrirGuia() {
-    const R = PD.REGRAS, E = PD.ESTAGIOS, AV = PD.AVENTURA, d = duracao;
+    const R = PD.REGRAS, E = PD.ESTAGIOS, AV = PD.AVENTURA, EQ = PD.EQUIPE, d = duracao, pct = (n) => `${Math.round(n * 100)}%`;
     const tempo = (id) => (E[id].dura === Infinity ? 'forma final' : d(E[id].dura));
     const cadeia = (tab, ids) => ids.map((id) => `${tab[id].nome} vence ${tab[tab[id].vence].nome}`).join(', ');
     const topico = (titulo, ...linhas) => el('details', { name: 'guia' }, el('summary', {}, titulo), el('ul', {}, ...linhas.map((l) => el('li', {}, l))));
@@ -690,10 +831,11 @@
         'Quem parte fica no Memorial, em Evoluções.'),
       topico('Começar outro',
         'Abra a Ficha e toque em Começar outro ovo. É uma despedida, e só ela deixa herança.', 'Se ele partir por doença ou abandono, também fica um ovo.',
-        `Herança para o novo ovo: Campeão +${E.campeao.heranca}, Supremo +${E.supremo.heranca}, Lendário +${E.lendario.heranca}, mais 1 a cada 20 de poder treinado. O total vai até ${R.herancaMax}.`,
-        'Moedas, itens, cenários, aliados, ovos do Ninho e evoluções descobertas continuam seus.'),
+        `Herança para o novo ovo: Campeão +${E.campeao.heranca}, Supremo +${E.supremo.heranca}, Lendário +${E.lendario.heranca}, Fusão +${E.fusao.heranca}, mais 1 a cada 20 de poder treinado. O total vai até ${R.herancaMax}.`,
+        'Moedas, itens, cenários, aliados, ovos do Ninho, pets guardados e evoluções descobertas continuam seus.',
+        'Para ter outro sem se despedir, guarde o seu pet na Equipe.'),
       topico('Evoluções',
-        `Idade mínima: Bebê ${tempo('bebe')}, Novato ${tempo('novato')}, Campeão ${tempo('campeao')}, Supremo ${tempo('supremo')}. Lendário é a forma final.`,
+        `Idade mínima: Bebê ${tempo('bebe')}, Novato ${tempo('novato')}, Campeão ${tempo('campeao')}, Supremo ${tempo('supremo')}. Lendário é a forma final, fora a fusão.`,
         'Bebê e Novato sempre evoluem. Campeão e Supremo esperam até cumprir um caminho.',
         'Dieta, vitórias, treinos e descuidos escolhem o caminho e recomeçam do zero a cada estágio.',
         'A Ficha mostra o que falta. Evoluções mostra o mapa inteiro.'),
@@ -716,6 +858,26 @@
         `Presente rende 1, e o preferido rende 2: ${Object.values(PD.TIPOS).map((t) => `${t.nome} prefere ${PD.ITENS[t.presente].nome.toLowerCase()}`).join(', ')}.`,
         'Recrutar abre caminho na trilha como uma vitória, mas não rende moedas nem conta para evoluir.',
         `Um aliado por vez vai junto e ataca uma vez por luta, sem gastar a sua vez. Bate com ${AV.forcaAliado.map((f) => `${f * 100}%`).join(', ')} do poder do seu pet, nos níveis 1, 2 e 3.`),
+      topico('Equipe',
+        `Um pet fica com você e até ${EQ.vagas} ficam guardados. Troque quando quiser, na Equipe.`,
+        'Para o guardado o tempo não passa: não sente fome, não adoece, não evolui e não vai embora. Só a energia volta.',
+        'Pet doente não pode ser guardado: dê o remédio antes.',
+        'As regras de doença e abandono valem só para quem está com você.'),
+      topico('Expedições',
+        `Pets guardados, a partir de Novato, podem sair sozinhos. Até ${EQ.viagens} ao mesmo tempo.`,
+        ...Object.values(PD.EXPEDICOES).map((e) => `${d(e.horas * 60)}: moedas da região vezes ${e.moedas}, ${e.itens < 1 ? `${pct(e.itens)} de chance de um item` : `${e.itens} ${e.itens > 1 ? 'itens' : 'item'}`} e ${pct(e.ovo)} de chance de um ovo do elemento dela.`),
+        'O destino precisa estar aberto na Aventura, e o pet, ter o poder do primeiro rival de lá.',
+        `Elemento que vence o da região rende ${pct(EQ.bonusElemento - 1)} a mais de moedas. Ninguém se machuca.`),
+      topico('Filhotes',
+        'O pet que está com você e um guardado, os dois Campeões ou mais, podem ter um ovo. Os pais continuam.',
+        'As cores do filhote são a mistura das dos pais. Quem não tem cor rara passa a do elemento.',
+        `Ele aprende um golpe de cada um. Um pai que já herdou golpes pode passar um deles, com ${pct(EQ.passaHerdado)} de chance.`,
+        `${pct(EQ.puxaBebe * 2)} das vezes nasce o bebê do elemento de um dos pais. Se houver variante rara, ela passa com ${pct(EQ.passaVariante)} de chance.`,
+        `Herda metade da média do que os dois deixariam. Os pais descansam ${EQ.descansoFilhote} h antes de ter outro.`),
+      topico('Fusão',
+        'Dois pets Supremos ou Lendários de elementos diferentes viram uma forma exclusiva, que não existe de outro jeito. Não dá para desfazer.',
+        ...Object.entries(PD.FUSOES).map(([id, pares]) => `${conhecido(id)}: ${pares.map((par) => par.map((x) => PD.ELEMENTOS[x].nome).join(' + ')).join(', ou ')}.`),
+        'O poder treinado é o do mais forte mais um terço do outro. Fica a maior herança, a variante mais rara e o golpe próprio de cada um.'),
       topico('Ovos especiais',
         ...Object.entries(PD.OVOS).map(([id, o]) => `${o.nome}: ${sorteioDe(id)}`),
         'O comum é o que todo pet deixa. O de elemento vem do chefe da região e, com sorte, dos rivais. O raro vem do último chefe e, às vezes, de uma revanche com qualquer chefe.',
@@ -1088,7 +1250,7 @@
       hp = f < 0.5 ? anim.antes : anim.depois; // a barra só muda quando o golpe chega
       const abalo = f < 0.5 || f > 0.85 ? 0 : Math.floor(t / 50) % 2 ? 3 : -3;
       if (eu) { poseEu = 'aberta'; tremeRival = abalo; } else { poseRival = 'aberta'; tremeEu = abalo; }
-      if (f < 0.5) tiro = { a: eu ? 98 - f / 0.5 * 60 : 50 + f / 0.5 * 60, cor: PD.ELEMENTOS[PD.CRIATURAS[eu ? anim.aliado ?? luta.eu.id : luta.rival.id].elemento].cor };
+      if (f < 0.5) tiro = { a: eu ? 98 - f / 0.5 * 60 : 50 + f / 0.5 * 60, cor: PD.ELEMENTOS[PD.CRIATURAS[eu ? anim.aliado ?? anim.de ?? luta.eu.id : luta.rival.id].elemento].cor };
     }
     const hpEu = hp.eu, hpRival = hp.rival;
     vida(luta.rival, 8, hpRival); vida(luta.eu, 90, hpEu);

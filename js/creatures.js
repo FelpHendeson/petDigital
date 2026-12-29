@@ -9,6 +9,7 @@
     campeao: { nome: 'Campeão', dura: 36 * 60, fome: 75, animo: 90, coco: 180, tetoPoder: 60, heranca: 1 },
     supremo: { nome: 'Supremo', dura: 72 * 60, fome: 90, animo: 110, coco: 200, tetoPoder: 120, heranca: 3 },
     lendario: { nome: 'Lendário', dura: Infinity, fome: 100, animo: 120, coco: 220, tetoPoder: 180, heranca: 6 },
+    fusao: { nome: 'Fusão', dura: Infinity, fome: 100, animo: 120, coco: 220, tetoPoder: 220, heranca: 8 }, // só juntando dois pets
   };
 
   // Números das regras. O Guia do jogo lê daqui, então o texto nunca fica diferente do que acontece.
@@ -92,6 +93,13 @@
     ['leviatar', 'Leviatar', 'lendario', 'agua', 'fera', 146, 'Dilúvio'],
     ['celestiel', 'Celestiel', 'lendario', 'luz', 'guardiao', 148, 'Mil Asas'],
     ['umbralis', 'Umbralis', 'lendario', 'sombra', 'glitch', 150, 'Buraco Negro'],
+
+    ['geiserion', 'Geiserion', 'fusao', 'agua', 'guardiao', 172, 'Gêiser Titânico'],
+    ['queimandra', 'Queimandra', 'fusao', 'fogo', 'fera', 174, 'Floresta em Brasa'],
+    ['tempestral', 'Tempestral', 'fusao', 'raio', 'fera', 175, 'Olho do Furacão'],
+    ['florastrio', 'Florástrio', 'fusao', 'planta', 'glitch', 171, 'Primavera Estelar'],
+    ['crepuscor', 'Crepuscor', 'fusao', 'luz', 'guardiao', 176, 'Último Raio de Sol'],
+    ['umbravo', 'Umbravo', 'fusao', 'sombra', 'glitch', 178, 'Abismo Faminto'],
   ].map(([id, nome, estagio, elemento, tipo, base, golpe]) => [id, { nome, estagio, elemento, tipo, base, golpe }]));
 
   // Rotas de evolução, na ordem em que são testadas: vale a primeira com todas as condições cumpridas.
@@ -135,6 +143,32 @@
     eclipsor: [['celestiel', { vitorias: 20, errosMax: 0 }], ['umbralis', { vitorias: 10, treinos: 20 }]],
   };
 
+  // Fusão: os elementos dos dois pets dizem o que nasce. Todo par de elementos diferentes está em uma linha só.
+  PD.FUSOES = {
+    geiserion: [['agua', 'fogo'], ['agua', 'luz']],
+    queimandra: [['fogo', 'planta'], ['fogo', 'sombra']],
+    tempestral: [['raio', 'agua'], ['raio', 'fogo'], ['raio', 'luz']],
+    florastrio: [['planta', 'agua'], ['planta', 'raio'], ['planta', 'luz']],
+    crepuscor: [['luz', 'sombra'], ['luz', 'fogo']],
+    umbravo: [['sombra', 'agua'], ['sombra', 'planta'], ['sombra', 'raio']],
+  };
+  PD.EQUIPE = {
+    vagas: 5, // guardados, além do pet ativo
+    viagens: 2, // expedições ao mesmo tempo
+    descansoFilhote: 24, // horas até os pais poderem ter outro
+    passaVariante: 0.5, // chance de o filhote puxar a variante rara de um dos pais
+    puxaBebe: 0.45, // chance de nascer o bebê do elemento de cada um dos pais
+    passaHerdado: 1 / 3, // chance de um pai passar um golpe que ele mesmo herdou, e não o próprio
+    bonusElemento: 1.5, // moedas da expedição quando o elemento do pet vence o da região
+  };
+  // "moedas" multiplica o prêmio da região. "itens" é a quantidade; a parte quebrada é chance.
+  PD.EXPEDICOES = {
+    curta: { horas: 1, moedas: 1, itens: 0.35, ovo: 0.03 },
+    media: { horas: 4, moedas: 3, itens: 1, ovo: 0.1 },
+    longa: { horas: 8, moedas: 5, itens: 2, ovo: 0.2 },
+  };
+  PD.ACHADOS = ['fruta', 'fruta', 'bola', 'bola', 'banquete', 'banquete', 'amuleto', 'elixir']; // repetido = mais comum
+
   // Variantes nascem com o ovo e ficam por toda a vida. "cor" é uma matriz de cor 3x4
   // (vermelho, verde e azul de saída; quarta coluna soma), aplicada aqui e nos widgets do Android.
   PD.VARIANTES = {
@@ -157,6 +191,7 @@
     fogo: deElemento('Ovo de Fogo', 'fagulim', [0.4, 0.4, 0, 60, 0.4, 0.2, 0, -10, 0.2, 0.1, 0, 0]),
     luz: deElemento('Ovo de Luz', 'nevim', [0.3, 0.3, 0, 110, 0.3, 0.3, 0, 100, 0.3, 0.3, 0, 60]),
     sombra: deElemento('Ovo de Sombra', 'sombrim', [0.3, 0.2, 0, 10, 0.2, 0.1, 0, 0, 0.3, 0.4, 0, 40]),
+    familia: { nome: 'Ovo de família', bebes: TODOS }, // vem de dois pets da equipe; a cor da casca é a mistura deles
     raro: { nome: 'Ovo raro', bebes: TODOS, variante: true, cor: [0, 0, 1, 30, 0.2, 0.3, 0.2, 40, 1, 0, 0, 20] },
   };
 
@@ -231,7 +266,8 @@
   PD.PRESENTES = [{ moedas: 15 }, { item: 'fruta' }, { moedas: 25 }, { item: 'bola' }, { moedas: 35 }, { item: 'banquete' }, { item: 'prisma' }];
 
   // "valor" diz quanto já foi feito; as vitórias e os treinos somam todas as gerações.
-  const vitorias = (p) => p.total.vitorias + p.totalVitorias, treinos = (p) => p.total.treinos + p.treinos;
+  const somar = (p, campo) => [p, ...p.equipe].reduce((s, q) => s + q[campo], 0);
+  const vitorias = (p) => p.total.vitorias + somar(p, 'totalVitorias'), treinos = (p) => p.total.treinos + somar(p, 'treinos');
   const chegou = (estagio) => (p) => (p.dex.some((id) => PD.CRIATURAS[id].estagio === estagio) ? 1 : 0);
   PD.CONQUISTAS = {
     nascer: { nome: 'Olá, mundo', desc: 'Choque o primeiro ovo', meta: 1, moedas: 10, valor: chegou('bebe') },
@@ -254,9 +290,15 @@
     regioes: { nome: 'Dono do mapa', desc: 'Vença todos os chefes', meta: Object.keys(PD.REGIOES).length, moedas: 250, valor: (p) => PD.regioesVencidas(p) },
     aliado1: { nome: 'Novo amigo', desc: 'Recrute um rival', meta: 1, moedas: 30, valor: (p) => Object.keys(p.aliados).length },
     aliados10: { nome: 'Turma grande', desc: 'Recrute 10 espécies', meta: 10, moedas: 100, valor: (p) => Object.keys(p.aliados).length },
-    ovo1: { nome: 'Casca diferente', desc: 'Choque um ovo da Aventura', meta: 1, moedas: 30, valor: (p) => (p.ovo !== 'comum' && p.id !== 'ovo' ? 1 : 0) },
+    ovo1: { nome: 'Casca diferente', desc: 'Choque um ovo da Aventura', meta: 1, moedas: 30, valor: (p) => (!['comum', 'familia'].includes(p.ovo) && p.id !== 'ovo' ? 1 : 0) },
+    equipe2: { nome: 'Casa cheia', desc: 'Tenha 3 pets ao mesmo tempo', meta: 3, moedas: 40, valor: (p) => p.equipe.length + 1 },
+    viagem1: { nome: 'Boa viagem', desc: 'Complete uma expedição', meta: 1, moedas: 20, valor: (p) => p.feitos.viagens },
+    viagem25: { nome: 'Pé no mundo', desc: 'Complete 25 expedições', meta: 25, moedas: 100, valor: (p) => p.feitos.viagens },
+    filhote1: { nome: 'Tal pai, tal filho', desc: 'Tenha um filhote de dois pets', meta: 1, moedas: 40, valor: (p) => p.feitos.filhotes },
+    fusao1: { nome: 'Dois em um', desc: 'Faça uma fusão', meta: 1, moedas: 120, valor: (p) => p.feitos.fusoes },
+    fusoes: { nome: 'Alquimista', desc: 'Descubra todas as fusões', meta: Object.keys(PD.FUSOES).length, moedas: 300, valor: (p) => Object.keys(PD.FUSOES).filter((id) => p.dex.includes(id)).length },
   };
 
   PD.PREMIO_MISSAO = 15;
-  PD.PREMIO_VITORIA = { novato: 10, campeao: 18, supremo: 28, lendario: 40 };
+  PD.PREMIO_VITORIA = { novato: 10, campeao: 18, supremo: 28, lendario: 40, fusao: 50 };
 })((globalThis.PD ??= {}));
