@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../js/creatures.js');
 require('../js/engine.js');
+require('../js/equipe.js');
 const PD = globalThis.PD;
 
 const MIN = 60000;
@@ -49,7 +50,7 @@ test('cuidado, vitórias e treinos decidem o campeão', () => {
 });
 
 test('toda criatura é alcançável, e cada rota pode mesmo acontecer', () => {
-  const ordem = Object.keys(PD.ESTAGIOS), vistos = new Set(['ovo']);
+  const ordem = Object.keys(PD.ESTAGIOS), vistos = new Set(['ovo', ...Object.keys(PD.FUSOES)]);
   for (const [de, rotas] of Object.entries(PD.ROTAS)) {
     for (const [para, quando] of rotas) {
       vistos.add(para);

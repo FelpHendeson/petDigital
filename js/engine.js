@@ -28,12 +28,17 @@
     aliados: { ...p.aliados }, // espécie: nível
     aliado: p.aliado ?? '', // quem acompanha o pet
     ninho: { ...p.ninho }, // ovo guardado: quantos
+    equipe: [...(p.equipe ?? [])], // pets guardados (equipe.js)
+    feitos: { viagens: 0, fusoes: 0, filhotes: 0, ...p.feitos },
     opcoes: { som: true, vibrar: true, avisos: false, tutorial: [], ...p.opcoes },
   });
 
-  const NOVIDADES = { variante: 'comum', ovo: 'comum', calor: 1, recupera: 0, sabe: false, minFatal: 0, treinosFase: 0 };
+  const NOVIDADES = { variante: 'comum', ovo: 'comum', calor: 1, recupera: 0, sabe: false, minFatal: 0, treinosFase: 0,
+    cor: null, // mistura das cores dos pais, no formato das variantes
+    herdados: [], // espécies de quem ele herdou o golpe próprio
+    pais: null, descansaAte: 0 };
 
-  const VERSAO_SALVO = 4;
+  const VERSAO_SALVO = 5;
   // Traz jogos salvos por versões antigas para o formato atual, sem perder o pet.
   function migrar(p, agora = Date.now()) {
     if (!p || !PD.CRIATURAS[p.id] || !(p.versao >= 1)) return null;
@@ -66,8 +71,8 @@
     return raras.find(([, v]) => (sorte -= v.chance) < 0)[0];
   }
   // A cor com que o pet é desenhado: a da casca enquanto é um ovo especial, a da variante depois.
-  const tinta = (p, id = p.id) => (id === 'ovo' && p.ovo !== 'comum' ? p.ovo : p.variante);
-  const corDe = (qual) => (PD.VARIANTES[qual] ?? PD.OVOS[qual])?.cor;
+  const tinta = (p, id = p.id) => p.cor ?? (id === 'ovo' && p.ovo !== 'comum' ? p.ovo : p.variante);
+  const corDe = (qual) => (Array.isArray(qual) ? qual : (PD.VARIANTES[qual] ?? PD.OVOS[qual])?.cor);
   function anotarForma(p) {
     if (!p.dex.includes(p.id)) p.dex.push(p.id);
     const chave = `${p.id}:${p.variante}`;
@@ -76,6 +81,7 @@
   PD.trocarVariante = (p, rng = Math.random) => {
     const outras = Object.keys(PD.VARIANTES).filter((v) => v !== p.variante && v !== 'comum');
     p.variante = outras[Math.floor(rng() * outras.length)];
+    p.cor = null;
     anotarForma(p);
     return true;
   };
@@ -344,7 +350,7 @@
     const minha = Math.round(vidaDe(meu) * (p.amuleto ? 1.3 : 1) * (p.variante === 'cristal' ? 1.15 : 1));
     p.amuleto = false;
     const aliado = p.aliados[p.aliado] ? { id: p.aliado, nivel: p.aliados[p.aliado], usado: false } : null;
-    return sim('', { batalha: { eu: lado(p.id, p.variante, meu, minha), rival, aliado, fim: null, ...extra } });
+    return sim('', { batalha: { eu: { ...lado(p.id, tinta(p), meu, minha), herdados: p.herdados }, rival, aliado, fim: null, ...extra } });
   }
 
   function novaBatalha(p, rng = Math.random) {
@@ -366,15 +372,16 @@
   const vantagemTipo = (a, b) => [0.87, 1, 1.15][1 + vence(PD.TIPOS, PD.CRIATURAS[a].tipo, PD.CRIATURAS[b].tipo)];
   const vantagem = (a, b) => vantagemElemento(a, b) * vantagemTipo(a, b);
 
-  // Os quatro ataques de uma criatura. "alvo" e "ritmo" são o tamanho e a velocidade da mira.
-  function ataques(id) {
+  // Os quatro ataques de uma criatura, mais os que ela herdou. "alvo" e "ritmo" são o tamanho e a velocidade da mira.
+  function ataques(id, herdados = []) {
     const c = PD.CRIATURAS[id], e = PD.ELEMENTOS[c.elemento];
     const nivel = Object.keys(PD.ESTAGIOS).indexOf(c.estagio);
     return [
       { id: 'rapido', nome: 'Investida', custo: 0, mult: 0.7, alvo: 0.24, ritmo: 860, desc: 'Sem elemento. Rende 1 de carga.' },
-      { id: 'especial', nome: c.golpe, custo: 1, mult: 1.1, alvo: 0.16, ritmo: 720, desc: 'O golpe próprio da criatura.' },
+      { id: 'especial', nome: c.golpe, custo: 1, mult: 1.1, alvo: 0.16, ritmo: 720, desc: 'Golpe próprio.' },
       { id: 'tecnica', nome: e.tecnica, custo: 2, mult: 0.8, alvo: 0.16, ritmo: 720, efeito: e.efeito, desc: PD.EFEITOS[e.efeito], falta: nivel < 3 && 'Campeão' },
       { id: 'final', nome: e.final, custo: 3, mult: 2.1, alvo: 0.1, ritmo: 560, desc: 'Muito forte e difícil de mirar.', falta: nivel < 4 && 'Supremo' },
+      ...herdados.filter((h) => h !== id).map((h) => ({ id: `herdado-${h}`, de: h, nome: PD.CRIATURAS[h].golpe, custo: 1, mult: 1, alvo: 0.16, ritmo: 720, desc: `Herdado, de ${PD.ELEMENTOS[PD.CRIATURAS[h].elemento].nome}.` })),
     ];
   }
   const CARGA_MAX = 3;
@@ -382,7 +389,7 @@
   function atacar(de, para, ataque, precisao, forca) {
     const notas = [];
     de.carga = Math.min(CARGA_MAX, de.carga - ataque.custo + (ataque.custo ? 0 : 1) + (precisao >= 0.92 ? 1 : 0));
-    const vant = ataque.custo ? vantagem(de.id, para.id) : vantagemTipo(de.id, para.id);
+    const vant = ataque.custo ? vantagem(ataque.de ?? de.id, para.id) : vantagemTipo(de.id, para.id);
     let dano = (8 + de.poder * 0.35) * ataque.mult * forca * vant;
     if (de.fraco) { dano *= 0.6; de.fraco--; }
     if (para.escudo) { dano *= 0.5; para.escudo = false; notas.push('O escudo segurou metade.'); }
@@ -412,7 +419,7 @@
   // Um turno inteiro. precisao: 0 (longe do alvo) a 1 (na mosca).
   function golpear(p, b, qual, precisao, rng = Math.random) {
     const mira = limitar(precisao, 0, 1), r = relato();
-    r.meu = atacar(b.eu, b.rival, ataques(b.eu.id).find((a) => a.id === qual), mira, 0.3 + mira * 1.2);
+    r.meu = atacar(b.eu, b.rival, ataques(b.eu.id, b.eu.herdados).find((a) => a.id === qual), mira, 0.3 + mira * 1.2);
     r.queimaRival = queimar(b.rival);
     enfurecer(b, r);
     return vezDoRival(p, b, r, rng);
@@ -606,9 +613,13 @@
     if (ovo !== 'comum' && !--novo.ninho[ovo]) delete novo.ninho[ovo];
     novo.total = { vitorias: p.total.vitorias + p.totalVitorias, treinos: p.total.treinos + p.treinos };
     novo.heranca = causa === 'despedida' ? herancaDe(p) : 0;
-    novo.memorias.unshift({ id: p.id, variante: p.variante, nome: nomeDe(p), geracao: p.geracao, dias: Math.floor((agora - p.nascidoEm) / (1440 * MINUTO)), vitorias: p.totalVitorias, causa, quando: agora });
-    novo.memorias.length = Math.min(novo.memorias.length, 30);
+    lembrar(novo, p, causa, agora);
     return novo;
+  }
+  // Guarda no Memorial de "dono" a lembrança de quem se foi.
+  function lembrar(dono, p, causa, agora) {
+    dono.memorias.unshift({ id: p.id, variante: p.variante, ...(p.cor && { cor: p.cor }), nome: nomeDe(p), geracao: p.geracao, dias: Math.floor((agora - p.nascidoEm) / (1440 * MINUTO)), vitorias: p.totalVitorias, causa, quando: agora });
+    dono.memorias.length = Math.min(dono.memorias.length, 30);
   }
 
   // ---------- loja, mochila e missões ----------
@@ -732,7 +743,7 @@
       else if (v.coco < MAX_COCO && p.coco === MAX_COCO) aviso = `Que sujeira! ${nome} precisa de limpeza.`;
       if (p.relogio > agora) anotar(p.relogio, aviso);
     }
-    if (fim === Infinity || linha.at(-1).frase === 'Um novo ovo chegou') return linha;
+    if (fim === Infinity || linha.at(-1).frase === 'Um novo ovo chegou') return avisarViagens(linha, original, agora, fim);
     // Quem foi deixado para trás avisa antes de partir, mesmo além do trecho simulado.
     for (const dias of R.avisosAbandono) {
       const t = deManha(p.visto + dias * DIA), resta = Math.max(1, Math.round((fim - t) / DIA));
@@ -741,11 +752,21 @@
       linha.splice(i + 1, 0, { ...linha[i], t, aviso: `${nome} sente sua falta. Se ninguém aparecer, vai embora em ${resta} dia${resta > 1 ? 's' : ''}.` });
     }
     linha.push(partida(fim));
+    return avisarViagens(linha, original, agora, fim);
+  }
+  // Quem volta de expedição de madrugada só avisa de manhã, como tudo o mais.
+  function avisarViagens(linha, p, agora, fim) {
+    for (const g of p.equipe) {
+      const t = g.viagem && deManha(g.viagem.volta);
+      if (!t || t <= agora || t >= fim) continue;
+      const i = linha.findLastIndex((e) => e.t <= t);
+      linha.splice(i + 1, 0, { ...linha[i], t: Math.round(t), aviso: `${nomeDe(g)} voltou da expedição. Venha ver o que trouxe!` });
+    }
     return linha;
   }
 
   Object.assign(PD, {
-    tinta, corDe, chanceBebe, regiao, regioesVencidas, proximoRival, novaAventura, podeConversar, puxarConversa, responder, presentear, PRESENTEAVEIS,
+    posses, lembrar, anotarForma, tinta, corDe, chanceBebe, regiao, regioesVencidas, proximoRival, novaAventura, podeConversar, puxarConversa, responder, presentear, PRESENTEAVEIS,
     golpeAliado, chamarAliado, escolherAliado, trocarOvo,
     VERSAO_SALVO, temPresente, pegarPresente, novasConquistas, jogoNovo, poderTotal,
     migrar, nomeDe, tempos, visitar, requisitos, rotaAtual, ataques, herancaDe, vantagemElemento, vantagemTipo, CARGA_MAX, comprar, usarItem, missoesDoDia, contar, prever,

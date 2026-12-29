@@ -82,6 +82,7 @@ toca Missões; toca 'Abrir o presente.*'; espera 'Ganhou '; foto 3-missoes; toca
 toca Ajustes; toca 'Conta: .*'; espera 'opcional'; foto 3-conta; adb shell input keyevent BACK; sleep 1
 toca Evoluções; espera 'Evoluções: '; foto 3-evolucoes; adb shell input keyevent BACK; sleep 1
 toca Aventura; espera 'Bosque Sussurrante'; foto 3-aventura; adb shell input keyevent BACK; sleep 1
+toca Equipe; espera 'Guardados: 0 de'; foto 3-equipe; adb shell input keyevent BACK; sleep 1
 adb shell input keyevent HOME; sleep 3
 foto 4-widgets
 espera 'Tudo bem'

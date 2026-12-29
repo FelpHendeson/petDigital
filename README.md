@@ -1,6 +1,6 @@
 # petDigital
 
-Pet virtual de bolso com criaturas originais, no espírito dos bichinhos de monstro digital dos anos 90. Choque o ovo, alimente, limpe, treine, batalhe e descubra as 39 formas. Roda como app Android e também em qualquer navegador. Funciona sem internet; a conta, opcional, salva o pet na nuvem.
+Pet virtual de bolso com criaturas originais, no espírito dos bichinhos de monstro digital dos anos 90. Choque o ovo, alimente, limpe, treine, batalhe e descubra as 45 formas. Roda como app Android e também em qualquer navegador. Funciona sem internet; a conta, opcional, salva o pet na nuvem.
 
 ## Instalar no Android
 
@@ -20,11 +20,15 @@ O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cad
 - **Aventura**: seis regiões, cada uma com cinco rivais e um chefe. O avanço passa de um pet para o outro.
 - **Aliados**: na Aventura, um rival com metade da vida aceita conversa ou presentes e pode ser recrutado. Um aliado vai junto e ataca uma vez por luta.
 - **Ninho**: os chefes, e às vezes os rivais, dão ovos de elemento e raros. Escolha qual chocar ao começar outro ovo.
+- **Equipe**: guarde até cinco pets e troque quem fica com você. Para os guardados o tempo não passa.
+- **Expedições**: pets guardados saem por 1, 4 ou 8 horas e voltam com moedas, itens e, com sorte, um ovo.
+- **Filhotes**: dois pets, de Campeão para cima, têm um ovo que mistura as cores e os golpes dos dois.
+- **Fusão**: dois Supremos ou Lendários de elementos diferentes viram uma de seis formas exclusivas. Não dá para desfazer.
 - **Variantes**: alguns ovos nascem com cores raras, que ficam por toda a vida.
 - **Guia**: o botão "?" explica tudo com os números de verdade.
 - **Sono**: das 22h às 7h, pelo relógio do aparelho, a fome para e a energia volta.
 - **Moedas**: vêm de batalhas, treinos perfeitos e das três missões do dia. Na Loja viram itens e cenários.
-- **Prêmios**: um presente por dia, em Missões, e 21 conquistas que somam todas as gerações.
+- **Prêmios**: um presente por dia, em Missões, e conquistas que somam todas as gerações.
 - **Conta e nuvem**: em Ajustes, entre com o Google para salvar o pet na nuvem e continuar em outro celular.
 - **Avisos e widgets**: em Ajustes, ligue as notificações e coloque o pet na tela inicial.
 - **Ritmo**: em Ajustes, o modo Rápido faz o tempo correr 12 vezes mais.
@@ -42,6 +46,7 @@ O tempo passa também com o app fechado.
 
 - `js/creatures.js`: criaturas, rotas de evolução, variantes, ovos, regiões da Aventura e todos os números das regras (o Guia lê daqui)
 - `js/engine.js`: regras do jogo, sem tela
+- `js/equipe.js`: pets guardados, fusão, filhotes e expedições, também sem tela
 - `js/sprites.js`: carregamento dos desenhos
 - `js/app.js`: tela e animação
 - `js/som.js`: efeitos sonoros
