@@ -7,8 +7,8 @@ android {
         applicationId 'br.felphendeson.petdigital'
         minSdk 26
         targetSdk 34
-        versionCode 8
-        versionName '6.0'
+        versionCode 9
+        versionName '7.0'
     }
     // Chave fixa e pública, só para uso pessoal: sem ela, cada compilação teria outra
     // assinatura e o Android não deixaria atualizar o app sem apagar o jogo salvo.
@@ -32,6 +32,7 @@ dependencies {
     implementation 'androidx.credentials:credentials:1.5.0'
     implementation 'androidx.credentials:credentials-play-services-auth:1.5.0'
     implementation 'com.google.android.libraries.identity.googleid:googleid:1.1.1'
+    implementation 'com.google.android.gms:play-services-fitness:21.2.0' // só a contagem de passos no aparelho, sem conta
 }
 
 // O jogo é o arquivo único gerado por "npm run build" na raiz do repositório.

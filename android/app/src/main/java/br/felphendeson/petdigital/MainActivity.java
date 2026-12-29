@@ -39,6 +39,7 @@ import org.json.JSONObject;
 /** Abre o jogo, que vai inteiro dentro do APK e funciona sem internet. */
 public class MainActivity extends Activity {
     private static final int PEDIDO_AVISOS = 1;
+    private static final int PEDIDO_PASSOS = 2;
     /** Com o jogo na tela, os avisos ficam calados. */
     static volatile boolean naTela;
 
@@ -98,6 +99,7 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int pedido, String[] permissoes, int[] respostas) {
         if (pedido == PEDIDO_AVISOS) js("PD.avisosMudaram()");
+        if (pedido == PEDIDO_PASSOS) comecarPassos();
     }
 
     /** Abre a escolha de conta do Google e entrega ao jogo o token, que só vale junto com o nonce sorteado aqui. */
@@ -126,6 +128,11 @@ public class MainActivity extends Activity {
                                 : e instanceof NoCredentialException ? "semconta" : "erro") + "')");
                     }
                 });
+    }
+
+    private void comecarPassos() {
+        if (Passos.permitidos(this)) Passos.ligar(this, deu -> js("PD.passosMudaram(" + deu + ")"));
+        else js("PD.passosMudaram(false)");
     }
 
     private static String sha256(String texto) {
@@ -203,6 +210,49 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void entrarGoogle(String cliente) {
             runOnUiThread(() -> MainActivity.this.entrarGoogle(cliente));
+        }
+
+        /** Abre a lista de apps do Android para mandar um texto a alguém. */
+        @JavascriptInterface
+        public void compartilhar(String texto) {
+            Intent mandar = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, texto);
+            runOnUiThread(() -> startActivity(Intent.createChooser(mandar, null)));
+        }
+
+        @JavascriptInterface
+        public boolean temPassos() {
+            return Passos.existem(app);
+        }
+
+        @JavascriptInterface
+        public boolean passosLigados() {
+            return Passos.ligados(app);
+        }
+
+        @JavascriptInterface
+        public void ligarPassos() {
+            runOnUiThread(() -> {
+                boolean jaPediu = getPreferences(MODE_PRIVATE).getBoolean("pediuPassos", false);
+                if (Passos.permitidos(app)) {
+                    comecarPassos();
+                } else if (!jaPediu || shouldShowRequestPermissionRationale(Manifest.permission.ACTIVITY_RECOGNITION)) {
+                    getPreferences(MODE_PRIVATE).edit().putBoolean("pediuPassos", true).apply();
+                    requestPermissions(new String[] {Manifest.permission.ACTIVITY_RECOGNITION}, PEDIDO_PASSOS);
+                } else {
+                    // O Android não pergunta de novo: só a pessoa pode liberar, na tela do sistema.
+                    startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null)));
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void desligarPassos() {
+            Passos.desligar(app);
+        }
+
+        @JavascriptInterface
+        public void lerPassos() {
+            Passos.ler(app, dias -> js("PD.passosChegaram(" + dias + ")"));
         }
 
         @JavascriptInterface

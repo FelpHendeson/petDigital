@@ -31,6 +31,9 @@ O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cad
 - **Prêmios**: um presente por dia, em Missões, e conquistas que somam todas as gerações.
 - **Conta e nuvem**: em Ajustes, entre com o Google para salvar o pet na nuvem e continuar em outro celular.
 - **Avisos e widgets**: em Ajustes, ligue as notificações e coloque o pet na tela inicial.
+- **Online**: com conta e um apelido, adicione amigos por código, lute com os pets deles, troque pets, ovos e itens e dispute o ranking.
+- **Torneio**: três lutas por dia, de segunda a domingo. O ranque da semana rende moedas e um troféu.
+- **Passos**: no Android, cada 500 passos viram 1 de energia, mesmo com o jogo fechado.
 - **Ritmo**: em Ajustes, o modo Rápido faz o tempo correr 12 vezes mais.
 
 O tempo passa também com o app fechado.
@@ -41,12 +44,14 @@ O tempo passa também com o app fechado.
 | --- | --- |
 | abrir `index.html` | roda o jogo direto, sem servidor |
 | `npm test` | testa as regras |
+| `npm run regras` | cria a migração com os números das batalhas online |
 | `npm run build` | gera `dist/petdigital.html`, um arquivo único |
 | `cd android && ./gradlew assembleDebug` | gera o APK (depois do build; precisa do Android SDK) |
 
 - `js/creatures.js`: criaturas, rotas de evolução, variantes, ovos, regiões da Aventura e todos os números das regras (o Guia lê daqui)
 - `js/engine.js`: regras do jogo, sem tela
 - `js/equipe.js`: pets guardados, fusão, filhotes e expedições, também sem tela
+- `js/online.js`: amigos, trocas, batalha online, torneio, correio e passos, também sem tela
 - `js/sprites.js`: carregamento dos desenhos
 - `js/app.js`: tela e animação
 - `js/som.js`: efeitos sonoros
@@ -62,6 +67,17 @@ O servidor é um projeto Supabase. `supabase/migrations/` guarda a estrutura do 
 - **Conflito**: se outro aparelho salvou e aqui ninguém jogou desde a última gravação, vale o da nuvem. Se houve jogo nos dois, o jogador escolhe.
 - **Login**: o Android entrega um token do Google e o Supabase o troca por uma sessão. `PD.GOOGLE_ID` é o ID do cliente "Web" no Google Cloud; o cliente "Android" usa o pacote `br.felphendeson.petdigital` e o SHA-1 de `debug.keystore`.
 - **Privacidade**: o que é guardado está em [PRIVACIDADE.md](PRIVACIDADE.md), que a tela de login do Google também cita.
+
+### Online
+
+Tudo fica no esquema `interno` do banco, que a API não expõe. O app só chama funções (`luta_abrir`, `troca_oferecer`...), que agem em nome de quem está na conta.
+
+- **Batalha conferida**: `luta_abrir` escolhe os dois lutadores a partir dos jogos salvos e sorteia os números da sorte. A luta roda no aparelho, e `luta_fechar` recebe as jogadas e a refaz (`interno.simular`). O resultado que vale é o do servidor. Quem não termina em 30 minutos perde.
+- **O que não dá para conferir**: como o pet foi criado, porque isso acontece no aparelho e sem internet. O servidor só limita o poder ao máximo da espécie.
+- **Trocas**: o que é oferecido sai do jogo e fica no servidor até a troca fechar. O envio leva um id criado no aparelho, então repetir não duplica.
+- **Correio**: prêmios e trocas chegam em cartas numeradas, e o jogo salvo guarda o número da última que aplicou.
+- **Regras em dois lugares**: a fórmula do dano existe em `js/engine.js` e em `interno.atacar`. Os números vêm de uma tabela só: ao mudar criaturas ou golpes, aumente `PD.ONLINE.versao`, rode `npm run regras` e aplique a migração. Um app com regras antigas é avisado para atualizar.
+- **Testes**: `PG_TESTE=postgres://postgres@localhost/postgres npm test` aplica as migrações num Postgres local e compara 1.500 lutas dos dois lados. Sem `PG_TESTE`, essa parte é pulada.
 
 ### Sprites
 

@@ -297,6 +297,10 @@
     filhote1: { nome: 'Tal pai, tal filho', desc: 'Tenha um filhote de dois pets', meta: 1, moedas: 40, valor: (p) => p.feitos.filhotes },
     fusao1: { nome: 'Dois em um', desc: 'Faça uma fusão', meta: 1, moedas: 120, valor: (p) => p.feitos.fusoes },
     fusoes: { nome: 'Alquimista', desc: 'Descubra todas as fusões', meta: Object.keys(PD.FUSOES).length, moedas: 300, valor: (p) => Object.keys(PD.FUSOES).filter((id) => p.dex.includes(id)).length },
+    trofeu1: { nome: 'Na estante', desc: 'Ganhe um troféu do torneio semanal', meta: 1, moedas: 40, valor: (p) => p.feitos.trofeus },
+    trofeus5: { nome: 'Veterano', desc: 'Ganhe 5 troféus', meta: 5, moedas: 120, valor: (p) => p.feitos.trofeus },
+    passos1: { nome: 'Perna boa', desc: 'Ande 10 mil passos', meta: 10000, moedas: 30, valor: (p) => p.passos.total },
+    passos2: { nome: 'Andarilho', desc: 'Ande 200 mil passos', meta: 200000, moedas: 150, valor: (p) => p.passos.total },
   };
 
   PD.PREMIO_MISSAO = 15;

@@ -29,7 +29,10 @@
     aliado: p.aliado ?? '', // quem acompanha o pet
     ninho: { ...p.ninho }, // ovo guardado: quantos
     equipe: [...(p.equipe ?? [])], // pets guardados (equipe.js)
-    feitos: { viagens: 0, fusoes: 0, filhotes: 0, ...p.feitos },
+    feitos: { viagens: 0, fusoes: 0, filhotes: 0, trofeus: 0, ...p.feitos },
+    correio: { de: '', seq: 0, ...p.correio }, // última carta do servidor já aplicada neste jogo (online.js)
+    envios: [...(p.envios ?? [])], // o que saiu numa troca e o servidor ainda não confirmou
+    passos: { saldo: 0, total: 0, ...p.passos, dias: { ...p.passos?.dias } },
     opcoes: { som: true, vibrar: true, avisos: false, tutorial: [], ...p.opcoes },
   });
 
@@ -38,14 +41,14 @@
     herdados: [], // espécies de quem ele herdou o golpe próprio
     pais: null, descansaAte: 0 };
 
-  const VERSAO_SALVO = 5;
+  const VERSAO_SALVO = 6;
   // Traz jogos salvos por versões antigas para o formato atual, sem perder o pet.
   function migrar(p, agora = Date.now()) {
     if (!p || !PD.CRIATURAS[p.id] || !(p.versao >= 1)) return null;
     if (p.versao === 1) p.moedas ??= 30 + p.totalVitorias * 10;
     // O que a versão 3 criou começa do zero: a ausência antes da atualização não conta como abandono.
     const jaJogava = !p.opcoes?.tutorial;
-    Object.assign(p, posses(p), { ...NOVIDADES, bebe: sortearBebe(), apelido: '', amuleto: false, visto: agora, ...p, versao: VERSAO_SALVO });
+    Object.assign(p, { ...NOVIDADES, bebe: sortearBebe(), apelido: '', amuleto: false, visto: agora, ...p, ...posses(p), versao: VERSAO_SALVO });
     if (jaJogava) p.opcoes = { ...p.opcoes, tutorial: ['ovo', 'bebe', 'novato'] }; // quem veio de antes do tutorial não precisa dele
     return p;
   }
@@ -418,7 +421,9 @@
 
   // Um turno inteiro. precisao: 0 (longe do alvo) a 1 (na mosca).
   function golpear(p, b, qual, precisao, rng = Math.random) {
-    const mira = limitar(precisao, 0, 1), r = relato();
+    // Online, o servidor refaz a luta: a mira vai arredondada, igual nos dois lados.
+    const mira = b.online ? Math.round(limitar(precisao, 0, 1) * 1000) / 1000 : limitar(precisao, 0, 1), r = relato();
+    if (b.online) b.jogadas.push([qual, mira]);
     r.meu = atacar(b.eu, b.rival, ataques(b.eu.id, b.eu.herdados).find((a) => a.id === qual), mira, 0.3 + mira * 1.2);
     r.queimaRival = queimar(b.rival);
     enfurecer(b, r);
@@ -429,7 +434,7 @@
     r.meio = foto(b); // vida no meio do turno, para a tela mostrar por partes
     if (b.rival.hp && b.rival.preso) { b.rival.preso = false; r.presoRival = true; }
     else if (b.rival.hp) {
-      const opcoes = ataques(b.rival.id).filter((a) => !a.falta && a.custo <= b.rival.carga);
+      const opcoes = ataques(b.rival.id, b.rival.herdados).filter((a) => !a.falta && a.custo <= b.rival.carga);
       const golpe = opcoes[Math.floor(rng() * opcoes.length)];
       r.golpeDele = golpe.nome;
       r.dele = atacar(b.rival, b.eu, golpe, 0, 0.5 + rng() * 0.7);
@@ -439,8 +444,10 @@
   }
 
   function terminar(p, b, r, rng) {
+    if (b.online && b.jogadas.length >= PD.ONLINE.turnos && b.rival.hp) b.eu.hp = 0;
     if (b.rival.hp && b.eu.hp) return r;
     b.fim = b.eu.hp ? 'vitoria' : 'derrota';
+    if (b.online) return r; // energia, vitória e prêmio só com o servidor (online.js)
     p.totalBatalhas++;
     if (b.fim === 'vitoria') {
       p.totalVitorias++;

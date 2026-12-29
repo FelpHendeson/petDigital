@@ -144,7 +144,7 @@ test('a previsão avisa a volta da expedição, e de madrugada espera a manhã',
 test('jogo da 5.0 ganha a equipe vazia sem perder nada, e o salvo cabe na nuvem', () => {
   const { equipe, feitos, cor, herdados, pais, descansaAte, ...velho } = pet('solarion', { versao: 4, moedas: 12, aliados: { lodaco: 2 } });
   const p = PD.migrar(structuredClone(velho), T);
-  assert.deepEqual([p.versao, p.id, p.moedas, p.aliados, p.equipe, p.feitos.viagens, p.cor], [5, 'solarion', 12, { lodaco: 2 }, [], 0, null]);
+  assert.deepEqual([p.versao, p.id, p.moedas, p.aliados, p.equipe, p.feitos.viagens, p.cor], [6, 'solarion', 12, { lodaco: 2 }, [], 0, null]);
   p.equipe = Array.from({ length: PD.EQUIPE.vagas }, () => structuredClone(dupla('gotim', 'solarion').equipe[0]));
   p.memorias = Array.from({ length: 30 }, () => ({ id: 'solarion', cor: PD.misturarCores(p, p), nome: 'x'.repeat(12), causa: 'despedida', quando: T }));
   assert.ok(JSON.stringify(PD.migrar(p, T)).length < 50000);

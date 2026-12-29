@@ -12,6 +12,14 @@
     fixarWidget: (tipo) => ponte?.fixarWidget(tipo),
     versao: ponte?.versao() ?? '',
     baixar: (link) => ponte?.baixar(link),
+    podeCompartilhar: !!ponte?.compartilhar,
+    compartilhar: (texto) => ponte?.compartilhar(texto),
+    // Passos: as respostas chegam em PD.passosMudaram(deu) e PD.passosChegaram({ 'aaaa-mm-dd': total }).
+    temPassos: !!ponte?.temPassos?.(),
+    passosLigados: () => !!ponte?.passosLigados?.(),
+    ligarPassos: () => ponte?.ligarPassos(),
+    desligarPassos: () => ponte?.desligarPassos(),
+    lerPassos: () => ponte?.lerPassos(),
     // A resposta chega em PD.googleEntrou(token, nonce) ou PD.googleFalhou(motivo).
     temGoogle: !!ponte && !!PD.GOOGLE_ID,
     entrarGoogle: () => ponte?.entrarGoogle(PD.GOOGLE_ID),

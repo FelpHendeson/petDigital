@@ -5,6 +5,7 @@
   "description": "Pet virtual de navegador: cuide, treine, batalhe e evolua.",
   "scripts": {
     "test": "node --test",
-    "build": "node scripts/build.js"
+    "build": "node scripts/build.js",
+    "regras": "node scripts/regras.js"
   }
 }

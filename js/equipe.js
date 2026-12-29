@@ -177,7 +177,7 @@
   }
 
   Object.assign(PD, {
-    trocarPet, podeAbrirOvo, chocarOutro, temVaga, formaDaFusao, podeFundir, poderDaFusao, fundir, podeTerFilhote, terFilhote, herancaDoFilhote, misturarCores,
+    DO_JOGADOR, trocarPet, podeAbrirOvo, chocarOutro, temVaga, formaDaFusao, podeFundir, poderDaFusao, fundir, podeTerFilhote, terFilhote, herancaDoFilhote, misturarCores,
     podeViajar, podeIrPara, temBonus, moedasDaViagem, enviar, jaVoltou, recolher, chamarDeVolta, viajando,
   });
 })((globalThis.PD ??= {}));
