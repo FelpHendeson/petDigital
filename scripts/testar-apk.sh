@@ -46,6 +46,8 @@ chocar() { # quentinho no começo, o ovo choca em 6 minutos
   toca Pronto; espera "$BEBE"
 }
 
+# Começa sempre às 10h: das 22h às 7h o pet dorme, não sente fome e o teste não teria o que ver.
+H=$(adb shell date +%H | tr -d '\r'); adiantar $(((10 - 10#$H) * 3600))
 if [ -f anterior.apk ]; then
   adb install -r anterior.apk
   chocar; sleep 3
