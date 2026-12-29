@@ -60,10 +60,13 @@ fi
 
 espera "$BEBE"
 foto 2-atualizado
+dispensar_tutorial() { sleep 3; if tem 'text="Entendi"'; then toca Entendi; sleep 1; fi; } # aparece quando nenhuma outra janela está aberta
+dispensar_tutorial
 if tem 'Ativar avisos'; then toca 'Ativar avisos'; toca 'Allow|Permitir'
 else # a versão anterior já tinha oferecido: liga em Ajustes, depois de som e vibração
   toca Ajustes; toca Ligado 2; toca 'Allow|Permitir'; sleep 1; adb shell input keyevent BACK; sleep 1
 fi
+dispensar_tutorial
 espera 'Loja'
 adb shell dumpsys package $APP | grep -q 'POST_NOTIFICATIONS: granted=true' || falhou 'permissão de avisos'
 
