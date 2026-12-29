@@ -18,6 +18,9 @@
     eclipsor: { src: 'assets/sprites/eclipsor.png', l: 58, a: 62 },
     fagulim: { src: 'assets/sprites/fagulim.png', l: 26, a: 35 },
     nevim: { src: 'assets/sprites/nevim.png', l: 29, a: 34 },
+    brotim: { src: 'assets/sprites/brotim.png', l: 24, a: 30 },
+    zapim: { src: 'assets/sprites/zapim.png', l: 27, a: 31 },
+    sombrim: { src: 'assets/sprites/sombrim.png', l: 29, a: 27 },
     faisquito: { src: 'assets/sprites/faisquito.png', l: 31, a: 32 },
     marulho: { src: 'assets/sprites/marulho.png', l: 33, a: 32 },
     lumico: { src: 'assets/sprites/lumico.png', l: 30, a: 34 },
@@ -49,10 +52,10 @@
     imagens[id].src = f.src;
   })));
 
-  // Folha recolorida de uma variante, feita uma vez e guardada.
+  // Folha recolorida de uma variante ou da casca de um ovo, feita uma vez e guardada.
   const recoloridas = {};
   function folha(id, variante) {
-    const img = imagens[id], m = PD.VARIANTES[variante]?.cor;
+    const img = imagens[id], m = PD.corDe(variante);
     if (!m) return img;
     return (recoloridas[`${id}:${variante}`] ??= (() => {
       const c = document.createElement('canvas');

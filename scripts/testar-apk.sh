@@ -46,6 +46,8 @@ chocar() { # quentinho no começo, o ovo choca em 6 minutos
   toca Pronto; espera "$BEBE"
 }
 
+# Começa sempre às 10h: das 22h às 7h o pet dorme, não sente fome e o teste não teria o que ver.
+H=$(adb shell date +%H | tr -d '\r'); adiantar $(((10 - 10#$H) * 3600))
 if [ -f anterior.apk ]; then
   adb install -r anterior.apk
   chocar; sleep 3
@@ -60,10 +62,13 @@ fi
 
 espera "$BEBE"
 foto 2-atualizado
+dispensar_tutorial() { sleep 3; if tem 'text="Entendi"'; then toca Entendi; sleep 1; fi; } # aparece quando nenhuma outra janela está aberta
+dispensar_tutorial
 if tem 'Ativar avisos'; then toca 'Ativar avisos'; toca 'Allow|Permitir'
 else # a versão anterior já tinha oferecido: liga em Ajustes, depois de som e vibração
   toca Ajustes; toca Ligado 2; toca 'Allow|Permitir'; sleep 1; adb shell input keyevent BACK; sleep 1
 fi
+dispensar_tutorial
 espera 'Loja'
 adb shell dumpsys package $APP | grep -q 'POST_NOTIFICATIONS: granted=true' || falhou 'permissão de avisos'
 
@@ -76,6 +81,7 @@ toca Guia; toca 'Tempo de vida e morte'; espera 'imortal'; foto 3-guia; adb shel
 toca Missões; toca 'Abrir o presente.*'; espera 'Ganhou '; foto 3-missoes; toca 'Conquistas: .*'; espera 'Olá, mundo'; foto 3-conquistas; adb shell input keyevent BACK; sleep 1
 toca Ajustes; toca 'Conta: .*'; espera 'opcional'; foto 3-conta; adb shell input keyevent BACK; sleep 1
 toca Evoluções; espera 'Evoluções: '; foto 3-evolucoes; adb shell input keyevent BACK; sleep 1
+toca Aventura; espera 'Bosque Sussurrante'; foto 3-aventura; adb shell input keyevent BACK; sleep 1
 adb shell input keyevent HOME; sleep 3
 foto 4-widgets
 espera 'Tudo bem'

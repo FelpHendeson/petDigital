@@ -1,6 +1,6 @@
 # petDigital
 
-Pet virtual de bolso com criaturas originais, no espírito dos bichinhos de monstro digital dos anos 90. Choque o ovo, alimente, limpe, treine, batalhe e descubra as 36 formas. Roda como app Android e também em qualquer navegador. Funciona sem internet; a conta, opcional, salva o pet na nuvem.
+Pet virtual de bolso com criaturas originais, no espírito dos bichinhos de monstro digital dos anos 90. Choque o ovo, alimente, limpe, treine, batalhe e descubra as 39 formas. Roda como app Android e também em qualquer navegador. Funciona sem internet; a conta, opcional, salva o pet na nuvem.
 
 ## Instalar no Android
 
@@ -12,16 +12,19 @@ O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cad
 
 ## Como se joga
 
-- **Ovo**: cada toque aquece. Quentinho ele choca em 5 minutos, frio em 9 ou 10, e o bebê é sorteado entre três.
+- **Ovo**: cada toque aquece. Quentinho ele choca em 5 minutos, frio em 9 ou 10, e o bebê é sorteado entre três. Os ovos ganhos na Aventura têm outros sorteios e três bebês a mais.
 - **Evolução**: dieta, vitórias, treinos e descuidos escolhem entre os caminhos. O mapa fica em Evoluções.
 - **Cuidados**: barras zeradas por 20 minutos contam como descuido. O remédio pede 30 minutos de repouso.
 - **Vida**: bem cuidado, o pet é imortal. Só parte se você vir a doença e deixá-lo 48 horas acordado sem remédio, ou se passar mais de 7 dias sem abrir o jogo.
 - **Batalha**: quatro ataques, movidos a carga. Fogo vence planta, planta vence raio, raio vence água, água vence fogo; luz e sombra se ferem mais. Os tipos Guardião, Glitch e Fera formam outro triângulo.
+- **Aventura**: seis regiões, cada uma com cinco rivais e um chefe. O avanço passa de um pet para o outro.
+- **Aliados**: na Aventura, um rival com metade da vida aceita conversa ou presentes e pode ser recrutado. Um aliado vai junto e ataca uma vez por luta.
+- **Ninho**: os chefes, e às vezes os rivais, dão ovos de elemento e raros. Escolha qual chocar ao começar outro ovo.
 - **Variantes**: alguns ovos nascem com cores raras, que ficam por toda a vida.
 - **Guia**: o botão "?" explica tudo com os números de verdade.
 - **Sono**: das 22h às 7h, pelo relógio do aparelho, a fome para e a energia volta.
 - **Moedas**: vêm de batalhas, treinos perfeitos e das três missões do dia. Na Loja viram itens e cenários.
-- **Prêmios**: um presente por dia, em Missões, e 16 conquistas que somam todas as gerações.
+- **Prêmios**: um presente por dia, em Missões, e 21 conquistas que somam todas as gerações.
 - **Conta e nuvem**: em Ajustes, entre com o Google para salvar o pet na nuvem e continuar em outro celular.
 - **Avisos e widgets**: em Ajustes, ligue as notificações e coloque o pet na tela inicial.
 - **Ritmo**: em Ajustes, o modo Rápido faz o tempo correr 12 vezes mais.
@@ -37,7 +40,7 @@ O tempo passa também com o app fechado.
 | `npm run build` | gera `dist/petdigital.html`, um arquivo único |
 | `cd android && ./gradlew assembleDebug` | gera o APK (depois do build; precisa do Android SDK) |
 
-- `js/creatures.js`: criaturas, rotas de evolução, variantes e todos os números das regras (o Guia lê daqui)
+- `js/creatures.js`: criaturas, rotas de evolução, variantes, ovos, regiões da Aventura e todos os números das regras (o Guia lê daqui)
 - `js/engine.js`: regras do jogo, sem tela
 - `js/sprites.js`: carregamento dos desenhos
 - `js/app.js`: tela e animação
