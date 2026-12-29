@@ -42,9 +42,9 @@
     fraqueza: 'O rival bate mais fraco por 2 turnos.',
   };
   PD.TIPOS = {
-    guardiao: { nome: 'Guardião', vence: 'glitch' },
-    glitch: { nome: 'Glitch', vence: 'fera' },
-    fera: { nome: 'Fera', vence: 'guardiao' },
+    guardiao: { nome: 'Guardião', vence: 'glitch', presente: 'fruta' }, // "presente": o que mais agrada um rival do tipo
+    glitch: { nome: 'Glitch', vence: 'fera', presente: 'bola' },
+    fera: { nome: 'Fera', vence: 'guardiao', presente: 'banquete' },
   };
 
   // Cada linha: id, nome, estágio, elemento, tipo, poder base, golpe especial.
@@ -53,6 +53,9 @@
     ['fagulim', 'Fagulim', 'bebe', 'fogo', 'fera', 5, 'Faísca'],
     ['gotim', 'Gotim', 'bebe', 'agua', 'guardiao', 5, 'Bolha'],
     ['nevim', 'Nevim', 'bebe', 'luz', 'glitch', 5, 'Floco'],
+    ['brotim', 'Brotim', 'bebe', 'planta', 'guardiao', 5, 'Semente'],
+    ['zapim', 'Zapim', 'bebe', 'raio', 'fera', 5, 'Cosquinha'],
+    ['sombrim', 'Sombrim', 'bebe', 'sombra', 'glitch', 5, 'Buu'],
 
     ['brasalto', 'Brasalto', 'novato', 'fogo', 'fera', 20, 'Sopro de Brasa'],
     ['faisquito', 'Faisquito', 'novato', 'raio', 'glitch', 20, 'Estalo'],
@@ -94,10 +97,13 @@
   // Rotas de evolução, na ordem em que são testadas: vale a primeira com todas as condições cumpridas.
   // Rota sem condição é o caminho padrão. As contagens são só do estágio atual.
   PD.ROTAS = {
-    ovo: ['fagulim', 'gotim', 'nevim'].map((id) => [id, { sorteio: id }]),
+    ovo: ['fagulim', 'gotim', 'nevim', 'brotim', 'zapim', 'sombrim'].map((id) => [id, { sorteio: id }]),
     fagulim: [['breuzim', { faminto: true }], ['faisquito', { dieta: 'doce' }], ['brasalto', {}]],
     gotim: [['breuzim', { faminto: true }], ['musgoto', { dieta: 'doce' }], ['brasalto', { dieta: 'carne' }], ['marulho', {}]],
     nevim: [['breuzim', { faminto: true }], ['lumico', { dieta: 'doce' }], ['marulho', {}]],
+    brotim: [['breuzim', { faminto: true }], ['lumico', { dieta: 'doce' }], ['musgoto', {}]],
+    zapim: [['breuzim', { faminto: true }], ['brasalto', { dieta: 'carne' }], ['faisquito', {}]],
+    sombrim: [['lumico', { dieta: 'doce' }], ['marulho', { dieta: 'carne' }], ['breuzim', {}]],
 
     brasalto: [['lodaco', { errosMin: 4 }], ['raiozil', { vitorias: 5 }], ['magmoro', { treinos: 10 }], ['fornalux', {}]],
     faisquito: [['lodaco', { errosMin: 4 }], ['auralume', { vitorias: 5, errosMax: 1 }], ['magmoro', { treinos: 10 }], ['raiozil', {}]],
@@ -139,6 +145,21 @@
     dourada: { nome: 'Dourada', chance: 0.03, efeito: 'Ganha metade a mais de moedas em batalhas.', cor: [0.5, 0.7, 0.2, 10, 0.4, 0.55, 0.15, -8, 0.15, 0.2, 0.1, -10] },
   };
 
+  // Cada ovo tem o próprio sorteio: os números são o peso de cada bebê. O comum é o que todo pet deixa;
+  // os outros vêm da Aventura e esperam no Ninho. "cor" pinta a casca, como nas variantes.
+  const TODOS = { fagulim: 1, gotim: 1, nevim: 1, brotim: 1, zapim: 1, sombrim: 1 };
+  const deElemento = (nome, bebe, cor) => ({ nome, bebes: { ...TODOS, [bebe]: 15 }, cor });
+  PD.OVOS = {
+    comum: { nome: 'Ovo comum', bebes: { fagulim: 1, gotim: 1, nevim: 1 } },
+    planta: deElemento('Ovo de Planta', 'brotim', [0.3, 0.4, 0, 0, 0.4, 0.6, 0, 30, 0.2, 0.2, 0.1, 0]),
+    agua: deElemento('Ovo de Água', 'gotim', [0.2, 0.2, 0, 0, 0.3, 0.5, 0, 20, 0.2, 0.4, 0.3, 50]),
+    raio: deElemento('Ovo de Raio', 'zapim', [0.6, 0.4, 0, 20, 0.5, 0.4, 0, 0, 0.1, 0.1, 0, 0]),
+    fogo: deElemento('Ovo de Fogo', 'fagulim', [0.4, 0.4, 0, 60, 0.4, 0.2, 0, -10, 0.2, 0.1, 0, 0]),
+    luz: deElemento('Ovo de Luz', 'nevim', [0.3, 0.3, 0, 110, 0.3, 0.3, 0, 100, 0.3, 0.3, 0, 60]),
+    sombra: deElemento('Ovo de Sombra', 'sombrim', [0.3, 0.2, 0, 10, 0.2, 0.1, 0, 0, 0.3, 0.4, 0, 40]),
+    raro: { nome: 'Ovo raro', bebes: TODOS, variante: true, cor: [0, 0, 1, 30, 0.2, 0.3, 0.2, 40, 1, 0, 0, 20] },
+  };
+
   // Usados pela Mochila. "usar" altera o pet e devolve false quando não faria efeito.
   PD.ITENS = {
     fruta: { nome: 'Fruta elétrica', preco: 15, efeito: 'Energia +3', usar: (p) => p.energia < PD.MAX_ENERGIA && ((p.energia = Math.min(PD.MAX_ENERGIA, p.energia + 3)), true) },
@@ -154,6 +175,45 @@
     praia: { nome: 'Praia', preco: 80 },
     vulcao: { nome: 'Vulcão', preco: 120 },
     espaco: { nome: 'Espaço', preco: 200 },
+    // Sem preço: só vencendo o chefe da região.
+    bosque: { nome: 'Bosque' },
+    serra: { nome: 'Serra' },
+    templo: { nome: 'Templo' },
+    vale: { nome: 'Vale' },
+  };
+
+  // ---------- Aventura ----------
+  // Uma região abre quando o chefe da anterior cai. "poder" vai do primeiro ao último rival da trilha;
+  // "raros" só aparecem explorando uma região já vencida.
+  PD.REGIOES = {
+    bosque: { nome: 'Bosque Sussurrante', elemento: 'planta', cenario: 'bosque', poder: [14, 26], moedas: 9,
+      trilha: ['musgoto', 'lumico', 'faisquito', 'brasalto', 'espinhaco'], raros: ['breuzim'], chefe: { id: 'florumbra', poder: 30, variante: 'aurora' } },
+    costa: { nome: 'Costa das Marés', elemento: 'agua', cenario: 'praia', poder: [30, 44], moedas: 14,
+      trilha: ['marulho', 'lodaco', 'marejao', 'florumbra', 'gelurso'], raros: ['abissaur'], chefe: { id: 'abissaur', poder: 50, variante: 'cristal' } },
+    serra: { nome: 'Serra do Trovão', elemento: 'raio', cenario: 'serra', poder: [50, 68], moedas: 20,
+      trilha: ['faisquito', 'raiozil', 'auralume', 'gelurso', 'trovanor'], raros: ['astravolt'], chefe: { id: 'trovanor', poder: 78, variante: 'noturna' } },
+    cratera: { nome: 'Cratera Rubra', elemento: 'fogo', cenario: 'vulcao', poder: [76, 100], moedas: 28,
+      trilha: ['brasalto', 'fornalux', 'magmoro', 'vulcanor', 'solarion'], raros: ['fenixal'], chefe: { id: 'vulcanor', poder: 112, variante: 'dourada' } },
+    templo: { nome: 'Templo da Aurora', elemento: 'luz', cenario: 'templo', poder: [110, 142], moedas: 36,
+      trilha: ['auralume', 'silvarca', 'glaciarca', 'solarion', 'alvorel'], raros: ['arborion', 'celestiel'], chefe: { id: 'celestiel', poder: 160, variante: 'dourada' } },
+    vale: { nome: 'Vale do Eclipse', elemento: 'sombra', cenario: 'vale', poder: [155, 200], moedas: 45,
+      trilha: ['penumbro', 'rosargo', 'trovanor', 'noturnix', 'eclipsor'], raros: ['leviatar', 'umbralis'], chefe: { id: 'umbralis', poder: 225, variante: 'noturna' } },
+  };
+  PD.AVENTURA = {
+    vidaChefe: 1.4, moedasChefe: 5, moedasRevanche: 1.5, // moedas: vezes o prêmio da região
+    ovoTrilha: 0.08, ovoRevanche: 0.25, raroRevanche: 0.05, raroExplorar: 0.15, // chances
+    escuta: 0.5, // parte da vida a partir da qual o rival aceita conversar
+    confianca: 3, paciencia: 2, nivelMax: 3,
+    forcaAliado: [0.6, 0.8, 1], // parte do poder do pet com que o aliado bate, por nível
+    facil: 0.5, // rival com menos que esta parte do seu poder não conta para evoluir
+  };
+  // O humor muda a cada fala: é ele que diz a resposta certa.
+  PD.RESPOSTAS = { elogiar: 'Elogiar', acalmar: 'Acalmar', brincar: 'Brincar', desafiar: 'Desafiar' };
+  PD.FALAS = {
+    elogiar: ['Viu só o meu golpe? Foi lindo, não foi?', 'Levei a manhã inteira ajeitando o visual.', 'Duvido que você já tenha visto alguém como eu.', 'Pode falar: eu sou o melhor daqui.'],
+    acalmar: ['Não chega perto! Você é muito grande...', 'E-eu só queria voltar para casa.', 'Que barulho foi esse? Estou tremendo.', 'Você vai me machucar de novo?'],
+    brincar: ['Aposto que você não me pega!', 'Que tédio... Aqui nunca acontece nada divertido.', 'Hihi! Tem uma folha na sua cabeça!', 'Lutar cansa. Não tem outro jogo?'],
+    desafiar: ['Só respeito quem tem coragem!', 'Já desistiu? Pensei que fosse mais forte.', 'Ninguém daqui aguenta uma luta de verdade.', 'Fracote! Mostre do que é capaz!'],
   };
 
   // Três destas são sorteadas a cada dia.
@@ -165,6 +225,7 @@
     mosca: { nome: 'Acertar os 3 golpes de um treino', meta: 1 },
     batalha: { nome: 'Lutar 3 batalhas', meta: 3 },
     vitoria: { nome: 'Vencer 2 batalhas', meta: 2 },
+    aventura: { nome: 'Vencer ou recrutar 2 rivais na Aventura', meta: 2 },
   };
   // Um por dia em que o jogo é aberto, em ciclo. Faltar um dia não faz perder o lugar.
   PD.PRESENTES = [{ moedas: 15 }, { item: 'fruta' }, { moedas: 25 }, { item: 'bola' }, { moedas: 35 }, { item: 'banquete' }, { item: 'prisma' }];
@@ -189,6 +250,11 @@
     geracao3: { nome: 'Em família', desc: 'Chegue à 3ª geração', meta: 3, moedas: 40, valor: (p) => p.geracao },
     heranca10: { nome: 'Boa herança', desc: 'Tenha um pet com herança +10', meta: 10, moedas: 80, valor: (p) => p.heranca },
     cenarios: { nome: 'Viajante', desc: 'Tenha todos os cenários', meta: Object.keys(PD.CENARIOS).length, moedas: 60, valor: (p) => p.cenarios.length },
+    regiao1: { nome: 'Pé na estrada', desc: 'Vença o chefe de uma região', meta: 1, moedas: 30, valor: (p) => PD.regioesVencidas(p) },
+    regioes: { nome: 'Dono do mapa', desc: 'Vença todos os chefes', meta: Object.keys(PD.REGIOES).length, moedas: 250, valor: (p) => PD.regioesVencidas(p) },
+    aliado1: { nome: 'Novo amigo', desc: 'Recrute um rival', meta: 1, moedas: 30, valor: (p) => Object.keys(p.aliados).length },
+    aliados10: { nome: 'Turma grande', desc: 'Recrute 10 espécies', meta: 10, moedas: 100, valor: (p) => Object.keys(p.aliados).length },
+    ovo1: { nome: 'Casca diferente', desc: 'Choque um ovo da Aventura', meta: 1, moedas: 30, valor: (p) => (p.ovo !== 'comum' && p.id !== 'ovo' ? 1 : 0) },
   };
 
   PD.PREMIO_MISSAO = 15;

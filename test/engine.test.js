@@ -232,7 +232,7 @@ test('jogo da versão 2.0 continua igual e não morre por atualizar', () => {
   const { versao, opcoes, ...igual } = SALVO_2_0;
   for (const [k, v] of Object.entries(igual)) assert.deepEqual(p[k], v, k);
   assert.deepEqual(p.opcoes, { ...opcoes, tutorial: ['ovo', 'bebe', 'novato'] }, 'quem já jogava não vê o tutorial');
-  assert.deepEqual([p.versao, p.variante, p.memorias], [3, 'comum', []]);
+  assert.deepEqual([p.versao, p.variante, p.memorias], [PD.VERSAO_SALVO, 'comum', []]);
   assert.equal(partida(PD.avancar(p, agora)), undefined);
   assert.deepEqual([p.id, p.apelido], ['trovanor', 'Zeus']);
   PD.visitar(p, agora);
@@ -242,7 +242,8 @@ test('jogo da versão 2.0 continua igual e não morre por atualizar', () => {
 test('jogo da versão 1.1 continua igual, com as novidades', () => {
   const p = PD.migrar(structuredClone(SALVO_1_1));
   for (const [k, v] of Object.entries(SALVO_1_1)) if (k !== 'versao') assert.deepEqual(p[k], v, k);
-  assert.equal(p.versao, 3);
+  assert.equal(p.versao, PD.VERSAO_SALVO);
+  assert.deepEqual([p.ovo, p.aventura, p.aliados, p.aliado, p.ninho], ['comum', {}, {}, '', {}]);
   assert.equal(p.moedas, 70);
   assert.equal(PD.nomeDe(p), 'Brasalto');
   p.moedas = 5;
@@ -332,4 +333,137 @@ test('conquistas pagam uma vez e somam as gerações', () => {
 test('as vitórias do Memorial valem para as conquistas de quem atualiza', () => {
   const p = PD.migrar({ ...structuredClone(SALVO_1_1), memorias: [{ id: 'solarion', vitorias: 7 }, { id: 'gotim', vitorias: 0 }] });
   assert.equal(p.total.vitorias, 7);
+});
+
+// ---------- aventura ----------
+const vencer = (p, b) => { b.rival.hp = 1; return PD.golpear(p, b, 'rapido', 0.5, () => 0.5); };
+const entrar = (p, id, explorar, rng) => { p.energia = 5; return PD.novaAventura(p, id, explorar, rng); };
+
+test('a trilha leva ao chefe, e o chefe abre a próxima região', () => {
+  const p = pet('fornalux', { moedas: 0 });
+  assert.equal(entrar(p, 'costa').ok, false);
+  assert.equal(entrar(p, 'bosque', true).ok, false);
+  const { trilha, chefe, moedas } = PD.REGIOES.bosque;
+  for (const id of trilha) {
+    const { batalha: b } = entrar(p, 'bosque');
+    assert.equal(b.rival.id, id);
+    assert.equal(vencer(p, b).moedas, moedas);
+  }
+  const { batalha: b } = entrar(p, 'bosque');
+  assert.deepEqual([b.rival.id, b.chefe], [chefe.id, true]);
+  const r = vencer(p, b);
+  assert.deepEqual([r.conquistou, r.ovo, r.cenario], ['bosque', 'planta', 'bosque']);
+  assert.deepEqual([p.ninho, p.moedas], [{ planta: 1 }, moedas * 10]);
+  assert.ok(entrar(p, 'costa').ok);
+  assert.equal(entrar(p, 'serra').ok, false);
+  const { batalha: revanche } = entrar(p, 'bosque');
+  assert.ok(revanche.chefe);
+  assert.equal(vencer(p, revanche).conquistou, undefined);
+  assert.equal(PD.regioesVencidas(p), 1);
+});
+
+test('perder não faz voltar atrás, e rival fraco demais não conta para evoluir', () => {
+  const p = pet('fornalux', { aventura: { bosque: 3 } });
+  let { batalha: b } = entrar(p, 'bosque');
+  b.eu.hp = 1; b.rival.max = b.rival.hp = 9999;
+  PD.golpear(p, b, 'rapido', 0, () => 0.5);
+  assert.deepEqual([b.fim, p.aventura.bosque], ['derrota', 3]);
+  const forte = pet('fenixal');
+  ({ batalha: b } = entrar(forte, 'bosque'));
+  vencer(forte, b);
+  assert.deepEqual([forte.vitorias, forte.totalVitorias, forte.aventura.bosque], [0, 1, 1]);
+});
+
+test('o último chefe dá também um ovo raro', () => {
+  const p = pet('fenixal', { aventura: Object.fromEntries(Object.keys(PD.REGIOES).map((id) => [id, id === 'vale' ? 5 : 6])) });
+  vencer(p, entrar(p, 'vale').batalha);
+  assert.deepEqual(p.ninho, { sombra: 1, raro: 1 });
+  assert.equal(PD.regioesVencidas(p), 6);
+});
+
+test('recrutar: só ferido, resposta certa acalma, errada irrita', () => {
+  const p = pet('fornalux', { mochila: { fruta: 1 } });
+  const { batalha: b } = entrar(p, 'bosque'); // musgoto, Guardião: prefere fruta
+  assert.equal(PD.puxarConversa(p, b).ok, false);
+  b.rival.hp = Math.floor(b.rival.max / 2);
+  const fala = PD.puxarConversa(p, b).msg;
+  assert.equal(PD.puxarConversa(p, b).msg, fala, 'a fala fica até ser respondida');
+  const errada = Object.keys(PD.RESPOSTAS).find((k) => k !== b.fala.humor);
+  assert.ok(PD.responder(p, b, errada).dele);
+  assert.equal(b.paciencia, 1);
+  PD.puxarConversa(p, b);
+  assert.equal(PD.responder(p, b, b.fala.humor).dele, null);
+  const r = PD.presentear(p, b, 'fruta');
+  assert.ok(r.adorou);
+  assert.deepEqual([b.fim, p.aliados, p.aliado, p.mochila, p.aventura.bosque, p.vitorias], ['aliado', { musgoto: 1 }, 'musgoto', {}, 1, 0]);
+  const { batalha: chefe } = entrar(Object.assign(p, { aventura: { bosque: 5 } }), 'bosque');
+  chefe.rival.hp = 1;
+  assert.equal(PD.puxarConversa(p, chefe).ok, false);
+});
+
+test('na segunda resposta errada a conversa acaba', () => {
+  const p = pet('fenixal'), { batalha: b } = entrar(p, 'bosque');
+  b.rival.hp = 5;
+  for (let i = 0; i < 2; i++) { PD.puxarConversa(p, b); PD.responder(p, b, Object.keys(PD.RESPOSTAS).find((k) => k !== b.fala.humor)); }
+  assert.equal(PD.puxarConversa(p, b).ok, false);
+});
+
+test('o aliado ataca uma vez por luta, sem gastar a vez', () => {
+  const p = pet('fornalux', { aliados: { marejao: 1 }, aliado: 'marejao' }), { batalha: b } = PD.novaBatalha(p);
+  b.rival.hp = b.rival.max = 999;
+  const r = PD.chamarAliado(p, b);
+  assert.ok(r.ok && r.meu.dano > 1 && !r.dele && b.rival.hp < 999);
+  assert.ok(b.eu.escudo, 'o escudo da técnica de Água protege o pet');
+  assert.equal(b.eu.carga, 1);
+  assert.equal(PD.chamarAliado(p, b).ok, false);
+  const outra = PD.novaBatalha(p).batalha;
+  outra.rival.hp = 1;
+  PD.chamarAliado(p, outra);
+  assert.equal(outra.fim, 'vitoria');
+});
+
+test('o chefe se enfurece uma vez, com metade da vida', () => {
+  const p = pet('fornalux', { aventura: { bosque: 5 } }), { batalha: b } = entrar(p, 'bosque');
+  b.rival.carga = 0;
+  b.rival.hp = Math.floor(b.rival.max / 2) + 1;
+  b.eu.hp = 999;
+  assert.ok(PD.golpear(p, b, 'rapido', 0, () => 0).furia);
+  assert.ok(!PD.golpear(p, b, 'rapido', 0, () => 0).furia);
+});
+
+test('cada ovo tem o próprio sorteio, e o raro sempre traz variante', () => {
+  const nasce = (ovo, sorte) => PD.novoPet(DIA, undefined, () => sorte, ovo);
+  for (const [ovo, o] of Object.entries(PD.OVOS)) {
+    const achados = {};
+    for (let i = 0; i < 1000; i++) { const { bebe } = nasce(ovo, (i + 0.5) / 1000); achados[bebe] = (achados[bebe] ?? 0) + 1; }
+    assert.deepEqual(Object.keys(achados).sort(), Object.keys(o.bebes).sort(), ovo);
+    for (const [id, n] of Object.entries(achados)) assert.ok(Math.abs(n / 1000 - PD.chanceBebe(ovo, id)) < 0.01, `${ovo}: ${id}`);
+  }
+  for (let i = 0; i < 100; i++) assert.notEqual(nasce('raro', i / 100).variante, 'comum');
+});
+
+test('começar outro ovo gasta o do Ninho e mantém aliados e regiões', () => {
+  const p = pet('solarion', { poder: 60, ninho: { planta: 1, raro: 2 }, aliados: { musgoto: 2 }, aliado: 'musgoto', aventura: { bosque: 6 } });
+  const n = PD.renascer(p, DIA, 'despedida', undefined, 'planta');
+  assert.deepEqual([n.ovo, n.ninho, n.aliados, n.aliado, n.aventura, n.heranca], ['planta', { raro: 2 }, { musgoto: 2 }, 'musgoto', { bosque: 6 }, 6]);
+  assert.equal(PD.renascer(p, DIA, 'despedida', undefined, 'fogo').ovo, 'comum');
+  const comum = PD.renascer(p, DIA), t = PD.trocarOvo(comum, 'raro', DIA);
+  assert.deepEqual([t.pet.ovo, t.pet.ninho, t.pet.geracao, t.pet.heranca], ['raro', { planta: 1, raro: 1 }, 2, 6]);
+  assert.equal(PD.trocarOvo(t.pet, 'raro', DIA).ok, false);
+});
+
+test('cenário da Aventura não se compra', () => {
+  const p = pet('brasalto', { moedas: 9999 });
+  assert.equal(PD.comprar(p, 'cenario', 'bosque').ok, false);
+  assert.equal(p.moedas, 9999);
+});
+
+test('regiões: criaturas existem, o poder só sobe e todo rival da trilha pode ser recrutado', () => {
+  let antes = 0;
+  for (const r of Object.values(PD.REGIOES)) {
+    for (const id of [...r.trilha, ...r.raros, r.chefe.id]) assert.ok(PD.CRIATURAS[id] && PD.FALAS, id);
+    assert.ok(r.poder[0] >= antes && r.poder[1] > r.poder[0] && r.chefe.poder > r.poder[1]);
+    antes = r.poder[1];
+    assert.ok(PD.CENARIOS[r.cenario] && PD.OVOS[r.elemento]);
+  }
 });

@@ -76,6 +76,7 @@ toca Guia; toca 'Tempo de vida e morte'; espera 'imortal'; foto 3-guia; adb shel
 toca Missões; toca 'Abrir o presente.*'; espera 'Ganhou '; foto 3-missoes; toca 'Conquistas: .*'; espera 'Olá, mundo'; foto 3-conquistas; adb shell input keyevent BACK; sleep 1
 toca Ajustes; toca 'Conta: .*'; espera 'opcional'; foto 3-conta; adb shell input keyevent BACK; sleep 1
 toca Evoluções; espera 'Evoluções: '; foto 3-evolucoes; adb shell input keyevent BACK; sleep 1
+toca Aventura; espera 'Bosque Sussurrante'; foto 3-aventura; adb shell input keyevent BACK; sleep 1
 adb shell input keyevent HOME; sleep 3
 foto 4-widgets
 espera 'Tudo bem'
