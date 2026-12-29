@@ -61,14 +61,18 @@
     banquete: '.....kk.....|....kyyk....|...kkkkkk...|..kwwssssk..|.kwwsssssRk.|.kwsssssssk.|kwsssssssssk|kwsssssssssk|kkkkkkkkkkkk|kyyyyyyyyyyk|.kkkkkkkkkk.|............',
     amuleto: '..k......k..|.k........k.|.k........k.|..k......k..|...kk..kk...|....kyyk....|...kyrryk...|..kyrwrryk..|..kyrrrRyk..|...kyrRyk...|....kyyk....|.....kk.....',
     prisma: '.....kk.....|....kwwk....|....kwck....|...kwwcck...|...kwpcbk...|..kwwpcbbk..|..kwppcbbk..|.kwwpycgbbk.|.kwppycggbk.|kwwppycggbbk|kkkkkkkkkkkk|............',
+    trofeu: '..kkkkkkkk..|.kkyyyyyykk.|k.kywyyyyk.k|k.kywyyyyk.k|.kkywyyyykk.|...kyyyyk...|....kyyk....|.....kk.....|.....kk.....|....kyyk....|...kyyyyk...|...kkkkkk...',
+    online: '....kkkk....|..kkccggkk..|.kccccgggck.|.kccgggggck.|kccgggggccck|kcccggggccck|kccccgggccck|kcccccggccgk|.kcccccccgk.|.kccccccggk.|..kkcccckk..|....kkkk....',
+    passos: '............|....kkkk....|....kbbbk...|....kbbbbk..|....kbbbbk..|...kkbbbbk..|.kkbbbwbwbk.|kbbbbwbwbbbk|kbbbbbbbbbbk|kwwwwwwwwwwk|.kkkkkkkkkk.|............',
     elixir: '....kkkk....|....knnk....|....kwwk....|....kwwk....|...kwwwwk...|..kwwwwwwk..|.kppppppppk.|.kpwpppppRk.|.kpppppppRk.|.kppppppRRk.|..kpppRRRk..|...kkkkkk...',
   };
-  function icone(nome) {
+  function icone(nome, troca) {
+    const cores = { ...COR, ...troca };
     const c = document.createElement('canvas');
     c.width = c.height = 12;
     const g = c.getContext('2d');
     ICONES[nome].split('|').forEach((l, y) => [...l].forEach((ch, i) => {
-      if (COR[ch]) { g.fillStyle = COR[ch]; g.fillRect(i, y, 1, 1); }
+      if (cores[ch]) { g.fillStyle = cores[ch]; g.fillRect(i, y, 1, 1); }
     }));
     return c;
   }
@@ -82,6 +86,7 @@
     ['missoes', 'Missões', () => abrirMissoes()], ['loja', 'Loja', abrirLoja],
     ['mochila', 'Mochila', abrirMochila], ['album', 'Evoluções', () => abrirMapa()],
     ['ficha', 'Ficha', abrirFicha], ['equipe', 'Equipe', () => abrirEquipe()],
+    ['online', 'Online', () => abrirOnline()], ...(PD.aparelho.temPassos ? [['passos', 'Passos', () => abrirPassos()]] : []),
   ];
   const CUIDADOS = ['carne', 'doce', 'limpar', 'remedio', 'treino']; // estes acordam o pet
   $('guia').onclick = () => { if (modo === 'casa' && !anim) { som('toque'); abrirGuia(); } };
@@ -97,7 +102,7 @@
       fn();
     };
     botoes[id] = b;
-    $('acoes').append(b);
+    $(['online', 'passos'].includes(id) ? 'extras' : 'acoes').append(b);
   }
 
   botoes.ajustes = $('ajustes');
@@ -166,6 +171,8 @@
     botoes.missoes.classList.toggle('pede', PD.temPresente(pet, Date.now()));
     botoes.aventura.classList.toggle('pede', !pet.opcoes.tutorial.includes('aventura') && !['ovo', 'bebe'].includes(c.estagio));
     botoes.equipe.classList.toggle('pede', pet.equipe.some((g) => PD.jaVoltou(g, Date.now())) || (!pet.opcoes.tutorial.includes('equipe') && !['ovo', 'bebe'].includes(c.estagio)));
+    botoes.online.classList.toggle('pede', pedeOnline());
+    botoes.passos?.classList.toggle('pede', vivo && pet.energia <= 1 && pet.passos.saldo >= PD.PASSOS.porEnergia);
     botoes.ajustes.classList.toggle('pede', !!versaoNova || !!PD.nuvem.conta()?.expirou);
     if (modo === 'casa' && Date.now() > falaAte) {
       const h = humor();
@@ -356,7 +363,7 @@
     abrirMira('Quanto mais perto do centro, mais forte.', ataque.nome, 0.5, ataque.alvo, ataque.ritmo, (erro, largura) => {
       const b = luta, antes = foto(b);
       // Alvos estreitos perdoam menos: o erro é medido em relação ao tamanho do alvo.
-      const r = PD.golpear(pet, b, ataque.id, 1 - (erro * 2 * 0.16) / largura);
+      const r = PD.golpear(pet, b, ataque.id, 1 - (erro * 2 * 0.16) / largura, b.rng);
       nossoGolpe(b, r, antes, ataque.nome, () => vezDele(b, r), { de: ataque.de });
     });
   }
@@ -394,6 +401,7 @@
 
   function acabou(b, r) {
     encerrarMira();
+    if (b.online) return conferirLuta(b);
     const venceu = b.fim === 'vitoria', amigo = b.fim === 'aliado', rival = PD.CRIATURAS[b.rival.id].nome;
     som(venceu || amigo ? 'vitoria' : 'derrota');
     falar(venceu ? `Vitória contra ${rival}! +${r.moedas} moedas.` : amigo ? `${rival} virou seu aliado!` : 'Perdeu desta vez. Treine e tente de novo.', 5000);
@@ -878,6 +886,26 @@
         'Dois pets Supremos ou Lendários de elementos diferentes viram uma forma exclusiva, que não existe de outro jeito. Não dá para desfazer.',
         ...Object.entries(PD.FUSOES).map(([id, pares]) => `${conhecido(id)}: ${pares.map((par) => par.map((x) => PD.ELEMENTOS[x].nome).join(' + ')).join(', ou ')}.`),
         'O poder treinado é o do mais forte mais um terço do outro. Fica a maior herança, a variante mais rara e o golpe próprio de cada um.'),
+      topico('Online e amigos',
+        'Precisa da conta e de um apelido. O e-mail e o nome do Google nunca aparecem para os outros.',
+        `Adicione amigos pelo código de cada um. Cabem ${PD.ONLINE.amigos}.`,
+        'Você luta com o pet do seu amigo como ele está na nuvem, então os dois não precisam jogar na mesma hora. O pet dele não perde nada.',
+        `Vencer rende ${PD.ONLINE.premioAmigo} moedas e 1 vitória no ranking, só na primeira vez do dia contra cada amigo. Perder custa ânimo, mas nunca adoece.`,
+        `Aliados e amuletos ficam de fora. Se ninguém vencer em ${PD.ONLINE.turnos} turnos, quem desafiou perde.`,
+        `O servidor refaz cada luta para conferir. Quem fecha o jogo no meio perde.`),
+      topico('Torneio semanal',
+        `Vai de segunda a domingo, com ${PD.TORNEIO.lutasDia} lutas por dia. Vitória vale ${PD.TORNEIO.vitoria} pontos e derrota ${PD.TORNEIO.derrota}.`,
+        'O rival é o pet de outro jogador, do mesmo estágio e com poder parecido. Se não houver, vem um selvagem, mais forte a cada vitória da semana.',
+        ...Object.values(PD.TORNEIO.ranques).map((r) => `${r.nome}: a partir de ${plural(r.pontos, 'ponto')}, ${r.moedas} moedas${r.ovo ? ` e um ${PD.OVOS[r.ovo].nome}` : ''}.`),
+        `Com ${PD.TORNEIO.minPodio} pessoas ou mais, os três primeiros ganham ainda ${PD.TORNEIO.podio.join(', ')} moedas. Todo ranque dá um troféu.`),
+      topico('Trocas e presentes',
+        'Dá para trocar pets guardados, ovos do Ninho e itens da Mochila com os amigos.',
+        'Quem propõe entrega algo, o amigo responde com outra coisa e quem propôs aceita ou recusa. Presente não pede nada de volta.',
+        `O que foi oferecido sai do seu jogo e volta se a troca não acontecer. Até ${PD.ONLINE.trocas} ofertas em aberto por vez.`,
+        'O pet recebido conta como forma descoberta. As vitórias e os treinos dele não contam nas suas conquistas.'),
+      topico('Passos',
+        `No app Android, cada ${PD.PASSOS.porEnergia} passos seus viram 1 de energia. A reserva guarda até ${milhar(PD.PASSOS.porEnergia * PD.PASSOS.guarda)} passos.`,
+        'Quem conta é o celular, mesmo com o jogo fechado. Abra o jogo pelo menos uma vez por semana para não perder passos.'),
       topico('Ovos especiais',
         ...Object.entries(PD.OVOS).map(([id, o]) => `${o.nome}: ${sorteioDe(id)}`),
         'O comum é o que todo pet deixa. O de elemento vem do chefe da região e, com sorte, dos rivais. O raro vem do último chefe e, às vezes, de uma revanche com qualquer chefe.',
@@ -979,7 +1007,7 @@
     abrir('Conta', [p('Entrando...')], 'conta');
     try {
       await PD.nuvem.entrar(token, nonce, !PD.jogoNovo(pet));
-      nuvemParada = false;
+      nuvemParada = false; social = null;
       receber(await PD.nuvem.ler());
       if (chegou) return $('janela').close(); // o relógio mostra o que veio
       const erro = await subir(true);
@@ -992,12 +1020,13 @@
   };
   function confirmarSaida() {
     abrir('Sair da conta?', [p('O pet continua neste celular, mas deixa de ser salvo na nuvem. O que já foi salvo fica guardado na sua conta.'),
-      opcao('Sair', async () => { await subir(true); await PD.nuvem.sair(); nuvemParada = false; abrirConta(); }), fechar('Continuar na conta')], 'conta');
+      opcao('Sair', async () => { await subir(true); await PD.nuvem.sair(); nuvemParada = false; social = null; abrirConta(); }), fechar('Continuar na conta')], 'conta');
   }
   function confirmarExclusao() {
-    abrir('Excluir a conta?', [p('A conta e o jogo salvo na nuvem são apagados de vez. O pet que está neste celular continua aqui.'),
+    abrir('Excluir a conta?', [p('A conta, o jogo salvo na nuvem e o seu perfil online, com amigos e troféus, são apagados de vez. O pet que está neste celular continua aqui.'),
+      ...(social?.trocas?.some((t) => t.minha || t.volta) ? [p('Você tem trocas em aberto. Cancele antes, em Online, para receber de volta o que ofereceu.')] : []),
       opcao('Excluir de vez', async () => {
-        try { await PD.nuvem.excluir(); abrirConta('Conta excluída.'); } catch (e) { abrirConta(ERROS[e.tipo]); }
+        try { await PD.nuvem.excluir(); social = null; abrirConta('Conta excluída.'); } catch (e) { abrirConta(ERROS[e.tipo]); }
       }), fechar('Não excluir')], 'conta');
   }
 
@@ -1057,6 +1086,307 @@
   }
   $('janela').addEventListener('cancel', (e) => { if (escolhendo) e.preventDefault(); });
   $('janela').addEventListener('close', () => { escolhendo = false; }); // se o navegador fechar mesmo assim, o relógio pergunta de novo
+
+  // ---------- online: amigos, trocas e torneio ----------
+  let social = null, novidades = [], filaRede = Promise.resolve(), avisoEnvio = '', ultimoSocial = 0;
+  const contaViva = () => { const c = PD.nuvem.conta(); return c && !c.expirou ? c : null; };
+  const emFila = (fn) => (filaRede = filaRede.then(fn, fn)); // um pedido por vez, na ordem
+  const novoId = () => { const h = [...crypto.getRandomValues(new Uint8Array(16))].map((b, i) => (i === 6 ? (b & 15) | 64 : i === 8 ? (b & 63) | 128 : b).toString(16).padStart(2, '0')).join(''); return h.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, '$1-$2-$3-$4-$5'); };
+  // Manda o que ainda não foi confirmado, busca o que mudou e abre o correio. Devolve o tipo do erro, se houver.
+  const sincronizarSocial = () => emFila(async () => {
+    const c = contaViva();
+    if (!c || chegou || nuvemParada) return undefined;
+    ultimoSocial = Date.now();
+    try {
+      for (const e of pet.envios.filter((x) => x.conta === c.id)) {
+        const r = await PD.online.enviar(e);
+        if (!r.ok) avisoEnvio = r.msg;
+        PD.fimDoEnvio(pet, e.id, r.ok, Date.now());
+        salvar();
+      }
+      const marca = JSON.stringify(pet.correio), veio = await PD.online.estado(pet);
+      if (PD.nuvem.conta()?.id !== c.id) return undefined;
+      social = veio;
+      // Se o jogo mudou enquanto a resposta vinha, as cartas ficam para a próxima: assim nenhuma é pulada.
+      if (veio.perfil && marca === JSON.stringify(pet.correio)) {
+        const cartas = PD.abrirCorreio(pet, veio.perfil.id, veio.correio, Date.now());
+        if (veio.correio.length) salvar();
+        novidades.push(...cartas);
+      }
+    } catch (e) { return e.tipo ?? 'servidor'; }
+  });
+  const pedeOnline = () => !!social?.perfil && (social.pedidos.length > 0 || social.trocas.some((t) => (t.minha ? t.estado === 'respondida' : t.estado === 'aberta')));
+  const trofeu = (ranque) => { const c = icone('trofeu', { y: PD.TORNEIO.ranques[ranque]?.cor ?? '#c9bfa4' }); c.className = 'icone'; return c; };
+  const figuraDe = (k) => (k.tipo === 'pet' ? retrato(k.pet.id, true, PD.tinta(k.pet)) : k.tipo === 'ovo' ? retrato('ovo', true, k.id) : figurinha(k.id));
+  const sobre = (k) => (k.tipo === 'pet' ? resumo(k.pet) : k.tipo === 'ovo' ? sorteioDe(k.id) : PD.ITENS[k.id].efeito);
+  const linhaDe = (fig, titulo, textos, ...botao) => el('li', { className: botao.length ? '' : 'sem-botao' }, fig, el('div', {}, el('b', {}, titulo), ...textos.filter(Boolean).map((t) => el('small', {}, t))), ...botao);
+  const petDe = (q) => { const r = PD.limparRetrato(q); return r ? retrato(r.id, true, PD.tinta(r)) : retrato('ovo', false); };
+  const descrevePet = (q) => { const r = PD.limparRetrato(q); return !r ? 'Sem pet na nuvem' : r.id === 'ovo' ? 'Um ovo' : `${r.apelido ? `${r.apelido}, ` : ''}${PD.CRIATURAS[r.id].nome} de poder ${r.poder}`; };
+
+  // Chama o servidor, atualiza tudo e volta para a tela com o recado.
+  async function pedirOnline(pedido, voltar, certo) {
+    esperar();
+    let recado;
+    try { const r = await emFila(pedido); recado = r.ok ? certo ?? r.msg : r.msg; som(r.ok ? 'feliz' : 'nao'); } catch (e) { recado = ERROS[e.tipo] ?? ERROS.servidor; }
+    await sincronizarSocial();
+    if (janela === 'esperar' && $('janela').open) voltar(recado);
+    else if (recado) falar(recado);
+  }
+  const esperar = (texto = 'Falando com o servidor...') => abrir('Online', [p(texto)], 'esperar');
+
+  function abrirOnline(recado, buscando = false) {
+    const partes = [], conta = contaViva();
+    if (typeof recado === 'string') partes.push(p(recado));
+    if (!conta) {
+      partes.push(p('Com uma conta você tem amigos, batalhas contra os pets deles, trocas e um torneio por semana. O resto do jogo continua funcionando sem ela.'), opcao(PD.nuvem.conta() ? 'Entrar de novo' : 'Ver a conta', () => abrirConta()));
+      return abrir('Online', [...partes, fechar('Fechar')], 'online');
+    }
+    if (nuvemParada) return abrir('Online', [p('O jogo da nuvem é de uma versão mais nova. Atualize o app para jogar online.'), fechar('Fechar')], 'online');
+    if (!buscando) {
+      sincronizarSocial().then((erro) => {
+        if (janela === 'online' && $('janela').open && !$('janela-corpo').querySelector('input:focus')) abrirOnline(erro ? ERROS[erro] : avisoEnvio || recado, true);
+        avisoEnvio = '';
+      });
+    }
+    if (!social) return abrir('Online', [...partes, ...(buscando ? [opcao('Tentar de novo', () => abrirOnline())] : [p('Procurando seus amigos...')]), fechar('Fechar')], 'online');
+    if (!social.perfil) return abrirPerfil(recado);
+    const { perfil, amigos, pedidos, enviados, trocas, torneio: to } = social;
+    partes.push(el('div', { className: 'cracha' }, el('b', {}, perfil.apelido), el('span', {}, 'Seu código: ', el('strong', {}, perfil.codigo)), el('small', {}, 'Passe para um amigo: com ele vocês se adicionam.')),
+      el('div', { className: 'linha' }, ...(PD.aparelho.podeCompartilhar ? [opcao('Mandar o código', () => PD.aparelho.compartilhar(`Vamos jogar petDigital! Meu código de amigo é ${perfil.codigo}. Baixe em https://github.com/FelpHendeson/petDigital/releases/latest`))] : []), opcao('Meu perfil', () => abrirPerfil())));
+    const ranque = PD.ranqueDe(to.pontos);
+    partes.push(el('h3', {}, 'Torneio da semana'), el('ul', { className: 'lista' }, linhaDe(trofeu(ranque), ranque ? PD.TORNEIO.ranques[ranque].nome : 'Sem ranque ainda', [`${plural(to.pontos, 'ponto')}${to.lugar ? `, ${to.lugar}º de ${to.gente}` : ''}`, `${plural(to.restam, 'luta')} hoje`], opcao('Abrir', () => abrirTorneio()))));
+    if (pedidos.length) partes.push(el('h3', {}, 'Querem ser seus amigos'), el('ul', { className: 'lista' }, ...pedidos.map((a) => el('li', { className: 'sem-icone' }, el('b', {}, a.apelido),
+      el('div', { className: 'linha' }, opcao('Aceitar', () => pedirOnline(() => PD.online.responder(a.codigo, true), abrirOnline)), opcao('Recusar', () => pedirOnline(() => PD.online.responder(a.codigo, false), abrirOnline)))))));
+    if (trocas.length || pet.envios.length) partes.push(el('h3', {}, 'Trocas'), el('ul', { className: 'lista' }, ...trocas.map((t) => {
+      const k = PD.limparPacote(t.da, Date.now());
+      return linhaDe(k ? figuraDe(k) : retrato('ovo', false), t.minha ? `Para ${t.apelido}` : `De ${t.apelido}`, [`${t.presente ? 'Presente: ' : ''}${k ? PD.nomeDoPacote(k) : '???'}`, situacaoDaTroca(t)], opcao('Ver', () => abrirTroca(t.id)));
+    })), ...(pet.envios.length ? [p(`${plural(pet.envios.length, 'envio')} esperando a internet voltar.`)] : []));
+    partes.push(el('h3', {}, `Amigos: ${amigos.length}`));
+    if (amigos.length) partes.push(el('ul', { className: 'lista' }, ...amigos.map((a) => linhaDe(petDe(a.pet), a.apelido, [descrevePet(a.pet), `${plural(a.pontos, 'ponto')} na semana`], opcao('Ver', () => abrirAmigo(a.codigo), { ariaLabel: `Ver ${a.apelido}` })))));
+    if (enviados.length) partes.push(p(`Esperando resposta de ${enviados.map((a) => a.apelido).join(', ')}.`));
+    const campo = el('input', { maxLength: 8, placeholder: 'Código do amigo', autocomplete: 'off', autocapitalize: 'characters', enterKeyHint: 'done' });
+    campo.setAttribute('aria-label', 'Código do amigo');
+    partes.push(el('form', { className: 'grade', onsubmit(e) { e.preventDefault(); const codigo = campo.value; if (codigo.trim()) pedirOnline(() => PD.online.pedir(codigo), abrirOnline); } }, campo, el('button', { type: 'submit', className: 'opcao' }, 'Adicionar amigo')),
+      opcao('Ranking', () => abrirRanking()), fechar('Fechar'));
+    abrir('Online', partes, 'online');
+  }
+
+  function abrirPerfil(recado) {
+    const { perfil } = social, partes = [];
+    if (typeof recado === 'string') partes.push(p(recado));
+    if (!perfil) partes.push(p('Escolha um apelido para jogar com os amigos.'));
+    partes.push(p('Quem joga online pode ver o seu apelido, o seu pet, as suas vitórias e o seu lugar no ranking. O seu e-mail e o seu nome do Google não aparecem para ninguém.'));
+    const campo = el('input', { maxLength: 14, value: perfil?.apelido ?? '', placeholder: 'Seu apelido', autocomplete: 'off', enterKeyHint: 'done' });
+    campo.setAttribute('aria-label', 'Seu apelido');
+    partes.push(el('form', { className: 'grade', onsubmit(e) {
+      e.preventDefault();
+      const apelido = campo.value;
+      pedirOnline(async () => { await subir(true); return PD.online.perfil(apelido); }, (r) => (social?.perfil ? abrirOnline(r) : abrirPerfil(r)), perfil ? 'Apelido trocado.' : 'Tudo pronto! Agora adicione um amigo.');
+    } }, campo, el('button', { type: 'submit', className: 'grande' }, perfil ? 'Trocar apelido' : 'Entrar no modo online')));
+    if (perfil) partes.push(p(`${plural(perfil.vitorias, 'vitória')} online.`), ...estante(social.trofeus), opcao('Sair do modo online', () => abrir('Sair do modo online?', [
+      p('O seu perfil, os amigos, os pontos e os troféus do servidor são apagados. O pet e o jogo salvo na nuvem continuam.'),
+      opcao('Apagar o perfil online', () => pedirOnline(() => PD.online.sair(), abrirOnline, 'Perfil online apagado.')), opcao('Voltar', () => abrirOnline())], 'perfil')), opcao('Voltar', () => abrirOnline()));
+    else partes.push(fechar('Agora não'));
+    abrir('Seu perfil', partes, 'perfil');
+  }
+  function estante(trofeus) {
+    if (!trofeus.length) return [];
+    return [el('h3', {}, `Troféus: ${trofeus.length}`), el('div', { className: 'cores' }, ...trofeus.slice(0, 24).filter((f) => PD.TORNEIO.ranques[f.ranque]).map((f) => el('div', {}, trofeu(f.ranque), el('small', { style: 'display:block' }, f.lugar ? `${f.lugar}º lugar` : PD.TORNEIO.ranques[f.ranque].nome))))];
+  }
+
+  const amigoDe = (codigo) => social?.amigos.find((a) => a.codigo === codigo);
+  function abrirAmigo(codigo, recado) {
+    const a = amigoDe(codigo);
+    if (!a) return abrirOnline(recado);
+    const r = PD.limparRetrato(a.pet), c = PD.CRIATURAS[r?.id], pronto = c && !['ovo', 'bebe'].includes(c.estagio), eu = PD.podeLutar(pet);
+    const pode = !pronto ? { ok: false, msg: `O pet de ${a.apelido} ainda é novo demais.` } : eu;
+    abrir(a.apelido, [
+      ...(typeof recado === 'string' ? [p(recado)] : []),
+      el('div', { className: 'detalhe' }, petDe(a.pet), el('div', {}, el('h2', {}, r ? r.apelido || c.nome : 'Sem pet'), p(!r ? 'Ainda não salvou na nuvem.' : r.id === 'ovo' ? 'Um ovo' : `${c.nome}, ${PD.ELEMENTOS[c.elemento].nome} · ${PD.TIPOS[c.tipo].nome}`), ...(r && r.id !== 'ovo' ? [p(`Poder ${r.poder}, geração ${r.geracao}`)] : []))),
+      fatos([['Vitórias online', a.vitorias], ['Pontos na semana', a.pontos], ['Formas descobertas', a.formas]]),
+      ...estante(a.trofeus),
+      el('div', { className: 'grade' },
+        acao('Lutar', pode, `${a.venceuHoje ? 'O prêmio de hoje você já ganhou.' : `Vencer rende ${PD.ONLINE.premioAmigo} moedas, uma vez por dia.`} Gasta 1 de energia.`, () => lutarOnline(a, false)),
+        acao('Lutar com poder igual', pode, 'Os dois entram com o mesmo poder. Vale o mesmo prêmio.', () => lutarOnline(a, true)),
+        acao('Propor uma troca', { ok: true }, 'Você oferece algo e seu amigo responde com outra coisa.', () => escolherPacote('Propor uma troca', `O que você oferece a ${a.apelido}? Fica guardado no servidor até a troca fechar.`, (qual) => enviarPacote(qual, { acao: 'oferecer', amigo: codigo, presente: false }, (r2) => abrirAmigo(codigo, r2), 'Oferta enviada!'), () => abrirAmigo(codigo))),
+        acao('Dar um presente', { ok: true }, 'Sem nada em troca.', () => escolherPacote('Dar um presente', `O que ${a.apelido} vai ganhar?`, (qual) => enviarPacote(qual, { acao: 'oferecer', amigo: codigo, presente: true }, (r2) => abrirAmigo(codigo, r2), 'Presente enviado!'), () => abrirAmigo(codigo)))),
+      opcao('Remover dos amigos', () => abrir(`Remover ${a.apelido}?`, [p('Vocês saem da lista um do outro. As trocas em aberto são desfeitas e cada um recebe de volta o que pôs.'),
+        opcao('Remover', () => pedirOnline(() => PD.online.remover(codigo), abrirOnline)), opcao('Voltar', () => abrirAmigo(codigo))], 'amigo')),
+      opcao('Voltar', () => abrirOnline()), fechar('Fechar')], 'amigo');
+  }
+
+  // ---------- trocas ----------
+  function escolherPacote(titulo, texto, aoEscolher, voltar) {
+    const item = (fig, nomeDele, detalhe, qual, motivo) => linhaDe(fig, nomeDele, [detalhe, motivo], opcao('Escolher', () => (qual.tipo === 'pet' ? confirmarPet(qual) : aoEscolher(qual)), { disabled: !!motivo, ariaLabel: `Escolher ${nomeDele}` }));
+    const confirmarPet = (qual) => { const g = pet.equipe[qual.i], quem = PD.nomeDe(g); abrir(`Entregar ${quem}?`, [el('div', { className: 'detalhe' }, retrato(g.id, true, PD.tinta(g)), p(resumo(g))), p(`Se for aceito, ${quem} vai embora com seu amigo e você não tem como trazê-lo de volta sozinho.`), opcao(`Entregar ${quem}`, () => aoEscolher(qual)), opcao('Voltar', () => escolherPacote(titulo, texto, aoEscolher, voltar))], 'pacote'); };
+    const lista = [
+      ...pet.equipe.map((g, i) => item(retrato(g.id, true, PD.tinta(g)), PD.nomeDe(g), resumo(g), { tipo: 'pet', i }, g.viagem ? 'Está em expedição.' : '')),
+      ...Object.entries(pet.ninho).map(([id, n]) => item(retrato('ovo', true, id), `${PD.OVOS[id].nome} ×${n}`, sorteioDe(id), { tipo: 'ovo', id })),
+      ...Object.entries(pet.mochila).map(([id, n]) => item(figurinha(id), `${PD.ITENS[id].nome} ×${n}`, PD.ITENS[id].efeito, { tipo: 'item', id })),
+    ];
+    abrir(titulo, [p(lista.length ? texto : 'Você ainda não tem o que dar. Valem pets guardados na Equipe, ovos do Ninho e itens da Mochila.'),
+      el('ul', { className: 'lista' }, ...lista), ...(lista.length ? [p(`${nome()} está com você: para trocá-lo, guarde-o antes na Equipe.`)] : []), opcao('Voltar', voltar)], 'pacote');
+  }
+  async function enviarPacote(qual, envio, voltar, certo) {
+    const c = contaViva(), r = c ? PD.prepararEnvio(pet, c.id, qual, { id: novoId(), ...envio }) : { ok: false, msg: ERROS.sessao };
+    if (!r.ok) { som('nao'); return voltar(r.msg); }
+    salvar();
+    esperar();
+    avisoEnvio = '';
+    const erro = await sincronizarSocial(), recado = avisoEnvio || (erro ? 'Sem internet agora. O envio segue sozinho quando ela voltar.' : certo);
+    som(avisoEnvio ? 'nao' : 'feliz');
+    avisoEnvio = '';
+    if (janela === 'esperar' && $('janela').open) voltar(recado); else falar(recado);
+  }
+  const situacaoDaTroca = (t) => (t.estado === 'respondida' ? (t.minha ? 'Respondeu! Falta você aceitar.' : 'Falta seu amigo aceitar.') : t.minha ? 'Esperando a resposta.' : t.presente ? 'É para você!' : 'Quer trocar com você.');
+  function abrirTroca(id) {
+    const t = social?.trocas.find((x) => x.id === id);
+    if (!t) return abrirOnline();
+    const cartao = (bruto) => { const k = PD.limparPacote(bruto, Date.now()); return k ? el('ul', { className: 'lista' }, linhaDe(figuraDe(k), PD.nomeDoPacote(k), [sobre(k), ...(k.tipo === 'pet' && k.pet.herdados.length ? [`Golpes herdados: ${k.pet.herdados.map((h) => PD.CRIATURAS[h].golpe).join(', ')}`] : [])])) : p('Isto só aparece em uma versão mais nova do app.'); };
+    const desfazer = (texto) => opcao(texto, () => pedirOnline(() => PD.online.fecharTroca(id, false), abrirOnline, 'Troca desfeita.')), partes = [];
+    partes.push(el('h3', {}, t.minha ? 'Você dá' : `${t.apelido} dá`), cartao(t.da));
+    if (t.volta) partes.push(el('h3', {}, t.minha ? `${t.apelido} dá` : 'Você dá'), cartao(t.volta));
+    partes.push(p(situacaoDaTroca(t)));
+    if (t.minha && t.estado === 'respondida') partes.push(opcao('Aceitar a troca', () => pedirOnline(() => PD.online.fecharTroca(id, true), abrirOnline, 'Troca feita!')), desfazer('Recusar'));
+    else if (t.minha) partes.push(desfazer('Cancelar a oferta'));
+    else if (t.estado === 'respondida') partes.push(desfazer('Desistir da troca'));
+    else if (pet.envios.some((e) => e.id === id)) partes.push(p('A sua resposta vai seguir quando a internet voltar.'));
+    else if (t.presente) partes.push(opcao('Aceitar o presente', () => pedirOnline(() => PD.online.aceitarPresente(id), abrirOnline, 'Presente aceito!')), desfazer('Devolver'));
+    else partes.push(opcao('Escolher o que dar em troca', () => escolherPacote('Responder à troca', `O que você dá a ${t.apelido}?`, (qual) => enviarPacote(qual, { id, acao: 'responder' }, abrirOnline, 'Resposta enviada! Falta seu amigo aceitar.'), () => abrirTroca(id))), desfazer('Recusar'));
+    abrir(t.presente ? 'Presente' : 'Troca', [...partes, opcao('Voltar', () => abrirOnline())], 'troca');
+  }
+
+  // ---------- torneio e ranking ----------
+  function abrirTorneio(recado) {
+    if (!social?.perfil) return abrirOnline(recado);
+    const { torneio: to, trofeus } = social, TO = PD.TORNEIO, atual = PD.ranqueDe(to.pontos), prox = Object.values(TO.ranques).find((r) => r.pontos > to.pontos);
+    abrir('Torneio da semana', [
+      ...(typeof recado === 'string' ? [p(recado)] : []),
+      el('div', { className: 'detalhe' }, trofeu(atual), el('div', {}, el('h2', {}, atual ? TO.ranques[atual].nome : 'Sem ranque'), p(`${plural(to.pontos, 'ponto')}, ${plural(to.vitorias, 'vitória')} em ${plural(to.lutas, 'luta')}.`), p(prox ? `Faltam ${prox.pontos - to.pontos} para ${prox.nome}.` : 'É o ranque mais alto!'))),
+      fatos([['Seu lugar', to.lugar ? `${to.lugar}º de ${to.gente}` : 'entre na disputa'], ['Lutas de hoje', `${to.restam} de ${TO.lutasDia}`], ['Acaba em', plural(to.dias, 'dia')]]),
+      acao('Lutar', to.restam ? PD.podeLutar(pet) : { ok: false, msg: 'Acabaram as lutas de hoje. Amanhã tem mais.' }, `Vitória vale ${TO.vitoria} pontos e derrota ${TO.derrota}. Gasta 1 de energia.`, () => lutarOnline(null)),
+      opcao('Ranking', () => abrirRanking()),
+      el('h3', {}, 'Prêmios'), el('ul', { className: 'lista' }, ...Object.entries(TO.ranques).map(([id, r]) => linhaDe(trofeu(id), r.nome, [`A partir de ${plural(r.pontos, 'ponto')}: ${r.moedas} moedas${r.ovo ? ` e um ${PD.OVOS[r.ovo].nome}` : ''}`]))),
+      p(`Com ${TO.minPodio} pessoas ou mais, os três primeiros ganham ainda ${TO.podio.join(', ')} moedas. O prêmio e o troféu chegam na segunda-feira.`),
+      ...estante(trofeus), opcao('Voltar', () => abrirOnline()), fechar('Fechar')], 'torneio');
+  }
+  let qualRanking = 'semana';
+  async function abrirRanking() {
+    const abas = () => escolha([['semana', 'Semana'], ['vitorias', 'Vitórias'], ['amigos', 'Amigos']], qualRanking, (v) => { qualRanking = v; abrirRanking(); });
+    const mostrar = (...partes) => abrir('Ranking', [abas(), ...partes, opcao('Voltar', () => abrirOnline()), fechar('Fechar')], 'ranking');
+    const qual = qualRanking;
+    let linhas;
+    if (qual === 'amigos') {
+      const { perfil, torneio: to, amigos } = social, todos = [{ apelido: perfil.apelido, valor: to.pontos, eu: true, pet: { ...pet, nome: pet.apelido, poder: PD.poderTotal(pet) } }, ...amigos.map((a) => ({ apelido: a.apelido, valor: a.pontos, pet: a.pet }))].sort((a, b) => b.valor - a.valor);
+      linhas = todos.map((l) => ({ ...l, lugar: 1 + todos.filter((o) => o.valor > l.valor).length }));
+    } else {
+      mostrar(p('Buscando...'));
+      try { ({ linhas } = await PD.online.ranking(qual)); } catch (e) { linhas = ERROS[e.tipo] ?? ERROS.servidor; }
+      if (janela !== 'ranking' || !$('janela').open || qual !== qualRanking) return;
+      if (typeof linhas === 'string') return mostrar(p(linhas));
+    }
+    mostrar(p({ semana: 'Pontos no torneio desta semana, entre todos os jogadores.', vitorias: 'Vitórias conferidas pelo servidor, desde sempre.', amigos: 'Você e os seus amigos no torneio desta semana.' }[qual]),
+      linhas.length ? el('ul', { className: 'lista' }, ...linhas.map((l) => el('li', { className: l.eu ? 'posicao eu' : 'posicao' }, el('b', {}, `${l.lugar}º`), petDe(l.pet), el('div', {}, el('b', {}, l.apelido), el('small', {}, descrevePet(l.pet))), el('b', {}, String(l.valor))))) : p('Ninguém por aqui ainda. Seja o primeiro!'));
+  }
+
+  // ---------- batalha online ----------
+  // "amigo" vazio é uma luta do torneio.
+  async function lutarOnline(amigo, igual) {
+    const voltar = (msg) => (amigo ? abrirAmigo(amigo.codigo, msg) : abrirTorneio(msg));
+    if (PD.acordar(pet, Date.now())) { salvar(); $('janela').close(); return falar('Você o acordou. Ele ficou um pouco rabugento.'); }
+    const pode = PD.podeLutar(pet);
+    if (!pode.ok) { som('nao'); return voltar(pode.msg); }
+    esperar('Preparando a luta...');
+    const erro = await subir(true); // o servidor luta com o pet que está na nuvem
+    if (janela !== 'esperar' || !$('janela').open || modo !== 'casa') return; // desistiu de esperar
+    let r;
+    if (chegou || nuvemParada) r = { ok: false, msg: 'O jogo da nuvem mudou em outro aparelho. Feche esta janela para acertar qual vale.' };
+    else if (!erro) {
+      modo = 'nuvem'; // nada muda no jogo enquanto a luta não começa
+      try { r = await emFila(() => PD.online.abrirLuta(amigo?.codigo, igual)); } catch (e) { r = { ok: false, msg: ERROS[e.tipo] ?? ERROS.servidor }; }
+      modo = 'casa';
+    } else r = { ok: false, msg: ERROS[erro] };
+    if (!r.ok) { som('nao'); return voltar(r.msg); }
+    $('janela').close();
+    anim = null;
+    modo = 'batalha'; luta = PD.batalhaOnline(pet, r);
+    salvar();
+    const rival = r.rival.nome || PD.CRIATURAS[r.rival.id].nome;
+    falar(r.quem ? `${rival}, de ${r.quem}, aceita o desafio!` : `Um ${rival} selvagem entrou no torneio!`, 9000);
+    escolherAtaque();
+  }
+  async function conferirLuta(b) {
+    esperar('Conferindo o resultado...');
+    modo = 'nuvem';
+    let r;
+    try { r = await emFila(() => PD.online.fecharLuta(b)); } catch (e) { r = e; }
+    modo = 'casa';
+    if (r instanceof Error) {
+      return abrir('Falta conferir', [p(`${ERROS[r.tipo] ?? ERROS.servidor} A luta só vale depois que o servidor confere, em até ${PD.ONLINE.prazo} minutos.`), opcao('Tentar de novo', () => conferirLuta(b)), fechar('Deixar para lá e perder a luta')], 'conferir');
+    }
+    if (!r.ok) return abrir('A luta não valeu', [p(r.msg), fechar('Fechar')], 'conferir');
+    const venceu = r.fim === 'vitoria', rival = b.rival.nome || PD.CRIATURAS[b.rival.id].nome;
+    PD.fimOnline(pet, venceu);
+    const missao = contar('batalha', ...(venceu ? ['vitoria'] : []));
+    som(venceu ? 'vitoria' : 'derrota');
+    salvar();
+    await sincronizarSocial();
+    pintarPainel();
+    const amigo = !b.torneio && social?.amigos.find((a) => a.apelido === b.quem), partes = [p(venceu ? `Venceu ${rival}${b.quem ? `, de ${b.quem}` : ''}.` : `${rival} venceu desta vez.`)];
+    if (b.torneio) partes.push(p(r.vale ? `+${plural(r.pontos, 'ponto')} no torneio.` : 'A semana virou durante a luta, então ela não deu pontos.'));
+    else if (venceu) partes.push(p(r.vale ? `+${PD.ONLINE.premioAmigo} moedas!` : 'O prêmio de hoje contra este amigo você já ganhou.'));
+    if (missao) partes.push(p(missao));
+    partes.push(b.torneio ? opcao('Voltar ao torneio', () => abrirTorneio()) : opcao('Voltar', () => (amigo ? abrirAmigo(amigo.codigo) : abrirOnline())), fechar('Voltar para casa'));
+    novidades = novidades.filter((c) => c.tipo !== 'premio'); // já foi contado aqui
+    abrir(venceu ? 'Vitória!' : 'Não foi desta vez', partes, 'conferir');
+  }
+
+  // O que chegou pelo correio, mostrado de uma vez quando a tela está livre.
+  function abrirNovidades() {
+    const itens = novidades.splice(0).map((c) => {
+      if (c.tipo === 'torneio') { const r = PD.TORNEIO.ranques[c.ranque]; return linhaDe(trofeu(c.ranque), `Troféu de ${r.nome}${c.lugar ? `, ${c.lugar}º lugar` : ''}`, [`O torneio acabou! +${c.moedas} moedas${c.ovo ? ` e um ${PD.OVOS[c.ovo].nome}` : ''}.`]); }
+      if (c.tipo === 'desafio') return linhaDe(trofeu(''), c.venceu ? `Seu pet venceu ${c.quem}!` : `${c.quem} venceu seu pet`, ['Foi um desafio pela nuvem. Nada muda no seu pet.']);
+      if (c.tipo === 'premio') return linhaDe(trofeu(''), `+${c.moedas} moedas`, ['Prêmio de batalha com amigo.']);
+      if (c.tipo === 'pacote' && c.pacote) return linhaDe(figuraDe(c.pacote), PD.nomeDoPacote(c.pacote), [c.motivo === 'devolvido' ? 'Voltou para você: a troca não aconteceu.' : c.motivo === 'presente' ? `Presente de ${c.quem}!` : `Troca com ${c.quem}.`, { pet: 'Está na Equipe.', ovo: 'Está no Ninho.', item: 'Está na Mochila.' }[c.pacote.tipo]]);
+      return null;
+    }).filter(Boolean);
+    if (!itens.length) return;
+    som('moeda'); vibrar(60);
+    abrir('Chegou para você', [el('ul', { className: 'lista' }, ...itens), opcao('Abrir o Online', () => abrirOnline()), fechar('Fechar')], 'novidades');
+  }
+
+  // ---------- passos ----------
+  const milhar = (n) => n.toLocaleString('pt-BR');
+  function diaLocal() { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+  function abrirPassos(recado) {
+    const { porEnergia, guarda } = PD.PASSOS, partes = [], ligado = PD.aparelho.passosLigados(), { saldo, dias, total } = pet.passos;
+    if (typeof recado === 'string') partes.push(p(recado));
+    if (ligado) {
+      const cheia = pet.energia >= PD.MAX_ENERGIA, n = Math.min(Math.floor(saldo / porEnergia), PD.MAX_ENERGIA - pet.energia);
+      partes.push(fatos([['Passos hoje', milhar(dias[diaLocal()] ?? 0)], ['Na reserva', `${milhar(saldo)} de ${milhar(porEnergia * guarda)}`], ['Desde o começo', milhar(total)], ['Energia', `${pet.energia} de ${PD.MAX_ENERGIA}`]]),
+        acao('Virar energia', pet.id === 'ovo' ? { ok: false, msg: 'Espere o ovo chocar.' } : cheia ? { ok: false, msg: 'A energia já está cheia. Os passos esperam na reserva.' } : n ? { ok: true } : { ok: false, msg: `Faltam ${milhar(porEnergia - saldo)} passos.` }, `Usa ${milhar(n * porEnergia)} passos e dá ${n} de energia.`, () => avisar(PD.usarPassos(pet), abrirPassos)),
+        p(`Cada ${porEnergia} passos valem 1 de energia. A contagem segue com o jogo fechado; abra pelo menos uma vez por semana para não perder nada.`),
+        opcao('Parar de contar', () => { PD.aparelho.desligarPassos(); abrirPassos('A contagem parou. O que está na reserva continua seu.'); }));
+      PD.aparelho.lerPassos();
+    } else {
+      partes.push(p(`Leve ${nome()} para passear: cada ${porEnergia} passos seus viram 1 de energia.`),
+        p('Quem conta é o próprio celular, que vai pedir a sua permissão. O jogo guarda só quantos passos você deu em cada dia.'),
+        opcao('Contar meus passos', () => PD.aparelho.ligarPassos()));
+    }
+    abrir('Passos', [...partes, fechar('Fechar')], 'passos');
+  }
+  // Chamados pelo Android.
+  PD.passosMudaram = (deu) => {
+    if (deu) som('feliz');
+    if (janela === 'passos' && $('janela').open) abrirPassos(deu ? 'Pronto! Agora é só caminhar.' : 'O Android não liberou a contagem de passos.');
+  };
+  PD.passosChegaram = (dias) => {
+    const novos = PD.contarPassos(pet, dias);
+    if (!novos) return;
+    salvar();
+    pintarPainel();
+    if (janela === 'passos' && $('janela').open) abrirPassos();
+  };
 
   async function procurarVersao() {
     versaoNova = await PD.procurarVersao(PD.aparelho.versao) ?? versaoNova;
@@ -1321,7 +1651,7 @@
     if (t - ultimo < 32) return;
     ultimo = t;
     if (anim && t - anim.ini >= anim.dur) { const f = anim.fim; anim = null; f?.(); }
-    fundo(t, luta?.onde ? PD.REGIOES[luta.onde].cenario : undefined);
+    fundo(t, luta?.onde ? PD.REGIOES[luta.onde].cenario : luta?.torneio ? 'templo' : undefined);
     if (modo === 'batalha') cenaBatalha(t);
     else if (modo === 'treino') cenaTreino(t);
     else cenaCasa(t);
@@ -1357,6 +1687,7 @@
       if (livre && modo === 'casa' && !fila.length && !$('janela').open) {
         if (Date.now() > falaAte) conferirConquistas();
         mostrarTutorial();
+        if (novidades.length && !$('janela').open) abrirNovidades();
       }
     }
     pintarPainel();
@@ -1372,12 +1703,16 @@
       await buscar();
       if (parado) return; // saiu de novo enquanto procurava
       if (Date.now() - saiuEm > 6 * 3600000) procurarVersao();
+      sincronizarSocial();
     }
+    if (volta && PD.aparelho.passosLigados()) PD.aparelho.lerPassos();
     relogio();
   };
   document.addEventListener('visibilitychange', () => (document.hidden ? PD.pausar() : PD.retomar()));
   setInterval(() => parado || salvar(false), 15000);
   setInterval(() => parado || subir(), 10000);
+  setInterval(() => parado || modo !== 'casa' || !(social?.perfil || pet.envios.length) || Date.now() - ultimoSocial < 180000 || sincronizarSocial(), 20000);
+  setInterval(() => parado || !PD.aparelho.passosLigados() || PD.aparelho.lerPassos(), 60000);
   setInterval(relogio, 500);
   setInterval(() => parado || PD.sincronizar(), 5000);
   PD.carregarSprites().then(async () => {
@@ -1386,6 +1721,8 @@
     await buscar();
     relogio(); salvar(false); PD.sincronizar();
     procurarVersao();
+    sincronizarSocial();
+    if (PD.aparelho.passosLigados()) PD.aparelho.lerPassos();
     // Quem atualizou com o pet já nascido também recebe a oferta de avisos.
     if (PD.aparelho.existe && pet.id !== 'ovo' && !pet.opcoes.avisos && !pet.opcoes.perguntou && !$('janela').open) oferecerAvisos();
   });

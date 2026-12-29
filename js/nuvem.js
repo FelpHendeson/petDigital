@@ -73,6 +73,13 @@
     guardar(null);
   }
 
+  // Chama uma função do servidor. As respostas dela são sempre { ok, msg, ... }; o resto é falha.
+  async function funcao(nome, corpo) {
+    const { ok, dados } = await comConta(`/rest/v1/rpc/${nome}`, { corpo });
+    if (!ok || typeof dados?.ok !== 'boolean') throw falha('servidor');
+    return dados;
+  }
+
   async function ler() {
     const { ok, dados } = await comConta('/rest/v1/salvamentos?select=pet,revisao,salvo_em', { metodo: 'GET' });
     if (!ok) throw falha('servidor');
@@ -105,7 +112,7 @@
   const aceitar = (linha, pendente = false) => guardar({ revisao: linha.revisao, salvoEm: Date.parse(linha.salvo_em), pendente });
 
   PD.nuvem = {
-    conta: () => conta, entrar, sair, excluir, ler, gravar, comparar, aceitar,
+    conta: () => conta, entrar, sair, excluir, funcao, ler, gravar, comparar, aceitar,
     jogou: () => { jogadas++; if (conta && !conta.pendente) guardar({ pendente: true }); },
   };
 

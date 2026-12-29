@@ -29,6 +29,9 @@ canvas { display: block; image-rendering: pixelated; }
 .medidores i.cheio { background: var(--tinta); }
 .medidores .vazio dt { color: #8d1232; font-weight: 400; }
 .acoes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px 8px; }
+.acoes.extras { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; margin-top: 9px; }
+.acoes.extras button { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 0; padding-block: 5px; }
+.acoes.extras canvas { width: 30px; height: 30px; }
 button { font: inherit; color: inherit; border: 0; cursor: pointer; }
 .acoes button, .grande, .opcao {
   background: var(--tecla); border-radius: 10px; box-shadow: 0 4px 0 var(--tecla2); padding: 7px 2px 5px; min-height: 48px;
@@ -132,8 +135,19 @@ details ul { padding: 0 14px 12px 30px; display: grid; gap: 7px; font-size: 21px
 .lista .sem-icone { grid-template-columns: 1fr auto; }
 .lista .sem-botao { grid-template-columns: auto 1fr; }
 .lista .feita { color: #2c6b2f; }
+.detalhe > .icone { width: 84px; height: 84px; justify-self: center; }
+.cores .icone { display: block; margin: 0 auto; }
+.cracha { background: var(--tinta); color: #fff; border-radius: 10px; padding: 12px 14px; display: grid; gap: 3px; }
+.cracha strong { font-weight: 400; font-size: 28px; letter-spacing: 2px; color: #ffc72e; user-select: text; -webkit-user-select: text; }
+.cracha small { font-size: 18px; color: #d8d4e6; }
+.lista .linha .opcao { min-width: 0; padding-inline: 10px; }
+.lista .posicao { grid-template-columns: 34px auto 1fr auto; gap: 10px; }
+.lista .posicao .retrato { width: 48px; height: 48px; }
+.lista .eu { background: #fff; border-radius: 8px; box-shadow: 0 0 0 4px #fff, 0 0 0 7px #ffc72e; }
 .opcao:disabled { opacity: .45; cursor: default; }
 input { font: inherit; font-size: 26px; width: 100%; padding: 8px 10px; border: 3px solid var(--tinta); border-radius: 8px; background: #fff; color: inherit; user-select: text; -webkit-user-select: text; }
 .fatos { display: grid; grid-template-columns: auto auto; gap: 4px 12px; }
 .fatos dd { font-weight: 400; text-align: right; }
-@media (max-height: 700px) { .aparelho { max-width: 340px; gap: 8px; } .acoes button { min-height: 0; padding: 4px 2px 3px; gap: 1px; font-size: 17px; } .acoes canvas { width: 24px; height: 24px; } .acoes { gap: 7px 6px; } .fala { min-height: 1.2em; } .tempo { margin-top: -6px; font-size: 18px; } h1 { font-size: 30px; } #ficha { font-size: 18px; line-height: 1; } .mira { gap: 8px; } .ataques { gap: 7px; } .ataques .opcao { min-height: 0; padding: 6px; } .ataques b { font-size: 21px; } .ataques small, #ataques-info { font-size: 17px; } .medidores { margin-bottom: 8px; } .aparelho { padding-block: 10px; } }
+@media (max-height: 880px) { .aparelho { gap: 9px; } .acoes button { gap: 2px; padding-block: 5px 3px; } .acoes canvas { width: 30px; height: 30px; } .acoes.extras canvas { width: 26px; height: 26px; } .fala { min-height: 2.3em; } }
+@media (max-height: 800px) { .acoes canvas { width: 24px; height: 24px; } .aparelho { padding-block: 10px; gap: 7px; } }
+@media (max-height: 700px) { .aparelho { max-width: 340px; gap: 8px; } .acoes button { min-height: 0; padding: 4px 2px 3px; gap: 1px; font-size: 17px; } .acoes canvas { width: 22px; height: 22px; } .acoes.extras { margin-top: 6px; } .acoes.extras button { padding-block: 3px 2px; } .acoes.extras canvas { width: 22px; height: 22px; } .aparelho { max-width: 320px; } .acoes { gap: 7px 6px; } .fala { min-height: 1.2em; } .tempo { margin-top: -6px; font-size: 18px; } h1 { font-size: 30px; } #ficha { font-size: 18px; line-height: 1; } .mira { gap: 8px; } .ataques { gap: 7px; } .ataques .opcao { min-height: 0; padding: 6px; } .ataques b { font-size: 21px; } .ataques small, #ataques-info { font-size: 17px; } .medidores { margin-bottom: 8px; } .aparelho { padding-block: 10px; } }

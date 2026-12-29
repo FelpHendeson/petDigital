@@ -83,6 +83,10 @@ toca Ajustes; toca 'Conta: .*'; espera 'opcional'; foto 3-conta; adb shell input
 toca Evoluções; espera 'Evoluções: '; foto 3-evolucoes; adb shell input keyevent BACK; sleep 1
 toca Aventura; espera 'Bosque Sussurrante'; foto 3-aventura; adb shell input keyevent BACK; sleep 1
 toca Equipe; espera 'Guardados: 0 de'; foto 3-equipe; adb shell input keyevent BACK; sleep 1
+toca Online; espera 'Com uma conta'; foto 3-online; adb shell input keyevent BACK; sleep 1
+if tem 'text="Passos"'; then # só com sensor e Google Play Services
+  toca Passos; toca 'Contar meus passos'; toca 'Allow|Permitir'; sleep 3; foto 3-passos; adb shell input keyevent BACK; sleep 1
+fi
 adb shell input keyevent HOME; sleep 3
 foto 4-widgets
 espera 'Tudo bem'

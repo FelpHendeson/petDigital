@@ -16,7 +16,13 @@ jobs:
         with: { node-version: 22 }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
+      # O servidor online é testado num Postgres de verdade, o que já vem na máquina.
+      - name: Ligar o Postgres
+        run: |
+          sudo systemctl start postgresql.service
+          sudo -u postgres psql -c "alter user postgres password 'teste'"
       - run: npm test
+        env: { PG_TESTE: 'postgres://postgres:teste@localhost/postgres' }
       - run: npm run build
       - run: ./gradlew --no-daemon assembleDebug
         working-directory: android
