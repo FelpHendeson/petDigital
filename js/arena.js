@@ -79,7 +79,7 @@
     const { g, dir } = a, de = q.lado;
     a.fase = g.forma === 'investida' ? 'investe' : 'volta';
     a.ate = b.t + { investida: 13, tiro: 18, area: 18, raio: 30 }[g.forma];
-    if (g.forma === 'tiro') b.tiros.push({ de, g, x: q.x + dir.x * q.corpo, z: q.z + dir.z * q.corpo, vx: dir.x * g.vel, vz: dir.z * g.vel, fim: b.t + seg(3) });
+    if (g.forma === 'tiro') b.tiros.push({ de, g, x: q.x + dir.x * q.corpo, z: q.z + dir.z * q.corpo, vx: dir.x * g.vel, vz: dir.z * g.vel, raio: g.raio, fim: b.t + seg(3) });
     if (g.forma === 'area') b.areas.push({ de, g, ...a.onde, ini: b.t, em: b.t + seg(g.demora) });
     if (g.forma === 'raio') b.raios.push({ de, g, x: q.x, z: q.z, dir, ini: b.t, fim: b.t + 24, acertou: false });
     b.avisos.push({ tipo: 'solta', quem: de, golpe: g.id });
@@ -117,10 +117,15 @@
   const outro = (b, lado) => (lado === 'eu' ? b.rival : b.eu);
   function voar(b) {
     b.tiros = b.tiros.filter((s) => {
-      s.x += s.vx / SEG; s.z += s.vz / SEG;
       const alvo = outro(b, s.de);
+      if (s.g.segue && !s.desviado) { // vira aos poucos na direção do alvo
+        const v = rumo(s, alvo), a = Math.atan2(s.vz, s.vx), falta = Math.atan2(v.z * s.vx - v.x * s.vz, v.x * s.vx + v.z * s.vz), n = a + limitar(falta, -s.g.segue / SEG, s.g.segue / SEG);
+        s.vx = Math.cos(n) * s.g.vel; s.vz = Math.sin(n) * s.g.vel;
+      }
+      if (s.g.cresce) s.raio = Math.min(s.g.cresce, s.raio + 12 / SEG);
+      s.x += s.vx / SEG; s.z += s.vz / SEG;
       if (s.x < -10 || s.x > ARENA.larg + 10 || s.z < -10 || s.z > ARENA.fundo + 10 || b.t > s.fim) return false;
-      if (s.desviado || dist(s, alvo) > alvo.corpo + s.g.raio) return true;
+      if (s.desviado || dist(s, alvo) > alvo.corpo + s.raio) return true;
       if (acertar(b, outro(b, alvo.lado), alvo, s.g)) return false;
       s.desviado = true; // quem se esquivou passa por dentro
       return true;
@@ -165,7 +170,8 @@
   // ---------- o rival ----------
   const novaIa = (q) => {
     const [pausa, reflexo, erro] = BT.ia[Math.max(0, nivelDe(q.id) - 2)];
-    return { pausa, reflexo, erro, proximo: seg(1.6), muda: 0, dir: { x: 0, z: 0 }, plano: null, visto: new Set() };
+    const e = PD.ESTILOS[PD.CRIATURAS[q.id].tipo];
+    return { estilo: e, pausa: pausa * e.pausa, reflexo: reflexo * e.reflexo, erro, proximo: seg(1.6), muda: 0, salto: seg(3), dir: { x: 0, z: 0 }, plano: null, visto: new Set() };
   };
   // Decide o comando de um lado. Só usa o que está na tela: tiros no ar, marcas no chão e golpes sendo preparados.
   function pensar(b, q, alvo, sorte) {
@@ -178,14 +184,14 @@
     const reagir = (perigo, fuga) => {
       if (ia.visto.has(perigo)) return;
       ia.visto.add(perigo);
-      const n = sorte();
-      if (n < ia.reflexo && b.t >= q.prontoEsquiva) Object.assign(c, fuga, { esquiva: true });
-      else if (n < ia.reflexo * 1.6) { ia.dir = fuga; ia.muda = b.t + 24; Object.assign(c, fuga); }
+      const n = sorte(), reflexo = Math.min(0.75, ia.reflexo * (b.t - q.bateu < 70 ? BT.alerta : 1));
+      if (n < reflexo && b.t >= q.prontoEsquiva) Object.assign(c, fuga, { esquiva: true });
+      else if (n < reflexo * 1.6) { ia.dir = fuga; ia.muda = b.t + 24; Object.assign(c, fuga); }
     };
     for (const s of b.tiros) {
       if (s.de === q.lado) continue;
       const v = { x: s.vx / s.g.vel, z: s.vz / s.g.vel }, dx = q.x - s.x, dz = q.z - s.z, frente = dx * v.x + dz * v.z;
-      if (frente > 0 && frente / s.g.vel < 0.3 && Math.abs(dx * v.z - dz * v.x) < q.corpo + s.g.raio + 4) reagir(s, lado(v));
+      if (frente > 0 && frente / s.g.vel < 0.3 && Math.abs(dx * v.z - dz * v.x) < q.corpo + s.raio + 4) reagir(s, lado(v));
     }
     for (const a of b.areas) if (a.de !== q.lado && a.em > b.t && a.em - b.t < 26 && dist(a, q) < a.g.raio + q.corpo) reagir(a, dist(a, q) > 1 ? rumo(a, q) : { x: 1, z: 0 });
     const vindo = alvo.acao?.fase === 'prepara' && alvo.acao;
@@ -193,17 +199,21 @@
     if (c.esquiva) return c;
 
     if (!ia.plano) {
-      const prontos = q.golpes.filter((g) => b.t + 30 >= q.pronto[g.id]), soma = prontos.reduce((n, g) => n + g.peso, 0);
+      const prontos = q.golpes.filter((g) => b.t + 30 >= q.pronto[g.id]), peso = (g) => g.peso * (g.forma === 'investida' ? ia.estilo.investida : 1), soma = prontos.reduce((n, g) => n + peso(g), 0);
       let n = sorte() * soma;
-      ia.plano = prontos.find((g) => (n -= g.peso) < 0) ?? null;
+      ia.plano = prontos.find((g) => (n -= peso(g)) < 0) ?? null;
     }
     const d = dist(q, alvo), perto = ia.plano?.forma === 'investida';
     if (b.t >= ia.muda) { // de tempos em tempos escolhe outro caminho
-      ia.muda = b.t + 18 + Math.floor(sorte() * 30);
-      const v = rumo(q, alvo), quer = perto && b.t >= ia.proximo - 30 ? 40 : 105, puxa = limitar((d - quer) / 40, -1, 1), giro = sorte() < 0.5 ? 1 : -1, meio = rumo(q, { x: ARENA.larg / 2, z: ARENA.fundo / 2 });
+      ia.muda = b.t + ia.estilo.muda * (0.7 + sorte());
+      const v = rumo(q, alvo), quer = perto && b.t >= ia.proximo - 30 ? 40 : ia.estilo.longe, puxa = limitar((d - quer) / 40, -1, 1), giro = sorte() < 0.5 ? 1 : -1, meio = rumo(q, { x: ARENA.larg / 2, z: ARENA.fundo / 2 });
       const parede = Math.max(Math.abs(q.x - ARENA.larg / 2) / (ARENA.larg / 2), Math.abs(q.z - ARENA.fundo / 2) / (ARENA.fundo / 2)) > 0.72 ? 0.8 : 0;
       ia.dir = unir({ x: v.x * puxa - v.z * giro * 0.8 + meio.x * parede, z: v.z * puxa + v.x * giro * 0.8 + meio.z * parede });
       Object.assign(c, ia.dir);
+      if (ia.estilo.salta && q.lado === 'rival' && b.t >= ia.salto) { // o Glitch some de um lado e aparece do outro
+        ia.salto = b.t + seg(2.5);
+        if (sorte() < ia.estilo.salta) return { ...c, esquiva: true };
+      }
     }
     if (ia.plano && !q.acao && b.t >= ia.proximo && b.t >= q.pronto[ia.plano.id]) {
       if (d > ia.plano.alcance + alvo.corpo) { if (perto) Object.assign(c, rumo(q, alvo)); else ia.plano = null; } // chega mais perto, ou muda de ideia

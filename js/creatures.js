@@ -48,6 +48,24 @@
     fera: { nome: 'Fera', vence: 'guardiao', presente: 'banquete' },
   };
 
+  // Como voa o golpe próprio de cada elemento: velocidade, tamanho, e o que faz no caminho ("cresce" até este tamanho,
+  // "segue" o alvo tantos radianos por segundo). A força é a mesma para todos.
+  PD.TIROS = {
+    neutro: { vel: 175, raio: 7, como: 'voa reto' },
+    fogo: { vel: 190, raio: 8, como: 'voa reto e depressa' },
+    planta: { vel: 160, raio: 5, cresce: 15, como: 'cresce no caminho, melhor de longe' },
+    raio: { vel: 270, raio: 5, como: 'fino e muito rápido' },
+    agua: { vel: 135, raio: 13, como: 'onda larga e lenta' },
+    luz: { vel: 200, raio: 6, prepara: 0.08, como: 'sai quase na hora' },
+    sombra: { vel: 145, raio: 7, segue: 1, como: 'faz curva atrás do alvo' },
+  };
+  // Jeito de lutar do rival, pelo tipo: distância que prefere, vezes a pausa e o reflexo, gosto pela investida, passos por mudança de rumo.
+  PD.ESTILOS = {
+    guardiao: { longe: 120, pausa: 1.1, reflexo: 1.3, investida: 0.5, muda: 34, como: 'fica longe e se esquiva mais' },
+    glitch: { longe: 95, pausa: 1, reflexo: 1, investida: 1, muda: 10, salta: 0.3, como: 'muda de rumo a toda hora e salta sem avisar' },
+    fera: { longe: 70, pausa: 0.92, reflexo: 0.8, investida: 2.5, muda: 26, como: 'parte para cima e bate de perto' },
+  };
+
   // Batalha em tempo real (arena.js). Tempos em segundos, distâncias em pontos da arena, que tem 240 de largura.
   PD.BATALHA = {
     dura: 90, // no fim do tempo vence quem tiver a maior parte da vida
@@ -55,10 +73,11 @@
     esquiva: { recarga: 1.6, dura: 0.2, livre: 0.3, vel: 300 }, // "livre": tempo em que nada acerta
     contra: 0.5, contraDura: 2.5, // força a mais no golpe seguinte a uma esquiva na hora certa, e por quanto tempo vale
     paralisa: 1.1,
-    entreTiros: 1.3, // golpes que voam, o próprio e os herdados, esperam ao menos isto um do outro
-    dano: 0.3, queima: 0.03, cura: 0.1, // tamanho de todo dano; partes da vida que o fogo tira por segundo e que a cura devolve
-    forcaRival: 0.74, avisoRival: 1.7, // força dos golpes do rival; quanto ele demora a mais para preparar cada um
+    entreTiros: 1.6, // golpes que voam, o próprio e os herdados, esperam ao menos isto um do outro
+    dano: 0.32, queima: 0.03, cura: 0.1, // tamanho de todo dano; partes da vida que o fogo tira por segundo e que a cura devolve
+    forcaRival: 0.92, avisoRival: 1.7, // força dos golpes do rival; quanto ele demora a mais para preparar cada um
     ia: [[1.5, 0.2, 0.2], [1.4, 0.27, 0.15], [1.35, 0.33, 0.12], [1.3, 0.38, 0.1], [1.25, 0.42, 0.08]], // do Novato à Fusão: pausa entre golpes, reflexo, erro de mira
+    alerta: 1.9, // vezes o reflexo do rival logo depois de apanhar: apertar tudo de uma vez rende pouco
     furia: 0.75, // o chefe, com metade da vida, passa a esperar só esta parte entre os golpes
     perfil: 0.25, // quanto pesa ter treinado um atributo mais do que os outros. Treino por igual não muda nada.
   };
@@ -268,7 +287,7 @@
       trilha: ['penumbro', 'rosargo', 'trovanor', 'noturnix', 'eclipsor'], raros: ['leviatar', 'umbralis'], chefe: { id: 'umbralis', poder: 225, variante: 'noturna' } },
   };
   PD.AVENTURA = {
-    vidaChefe: 1.4, moedasChefe: 5, moedasRevanche: 1.5, // moedas: vezes o prêmio da região
+    vidaChefe: 1.2, moedasChefe: 5, moedasRevanche: 1.5, // moedas: vezes o prêmio da região
     ovoTrilha: 0.08, ovoRevanche: 0.25, raroRevanche: 0.05, raroExplorar: 0.15, // chances
     escuta: 0.5, // parte da vida a partir da qual o rival aceita conversar
     confianca: 3, paciencia: 2, nivelMax: 3,

@@ -82,7 +82,7 @@ test('servidor', { skip: !URL_PG && 'sem PG_TESTE' }, async (t) => {
     assert.equal(conferir('null'), 'derrota');
     assert.equal(conferir(lit({ t: 1200, golpes: [[20, 0, 'rapido', 0]] }), fraco, 5), 'derrota', 'a luta durou mais que o relógio');
     const seguidos = (passo) => conferir(lit({ t: 5400, golpes: [0, 1, 2, 3].map((i) => [i * passo, 0, 'rapido', 0]) }), duro);
-    assert.deepEqual([seguidos(60), seguidos(30)], ['vitoria', 'derrota'], 'mais depressa que a recarga não vale');
+    assert.deepEqual([seguidos(84), seguidos(60)], ['vitoria', 'derrota'], 'mais depressa que a recarga não vale');
   });
 
   await t.test('o app não alcança as tabelas, e sem conta nada responde', () => {

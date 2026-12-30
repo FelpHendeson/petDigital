@@ -26,10 +26,19 @@
   const bola = (a, b, n, cor) => { ret(a - n, b - n + 2, n * 2, n * 2 - 4, cor); ret(a - n + 2, b - n, n * 2 - 4, n * 2, cor); ret(a - n / 2, b - n / 2, n, n, '#fff'); };
 
   // ---------- chão ----------
-  function chao(cores, t) {
+  function horizonte(onde, morro, grama) {
+    if (onde === 'praia') { ret(0, 44, L, 18, morro); for (let i = 0; i < 9; i++) ret((i * 53) % 230, 47 + (i * 5) % 12, 14, 1, '#ffffff99'); return; }
+    if (onde === 'vulcao') { for (let i = 0; i < 38; i++) ret(L / 2 - 16 - i * 1.4, 24 + i, 32 + i * 2.8, 1, morro); ret(L / 2 - 16, 24, 32, 3, '#ff8a2e'); ret(L / 2 - 6, 27, 4, 20, '#f0702f'); ret(L / 2 + 4, 27, 3, 11, '#ffc72e'); return; }
+    if (onde === 'serra') { for (const [x, y] of [[40, 30], [200, 34], [120, 20]]) for (let i = 0; i < 62 - y; i++) ret(x - i, y + i, i * 2 + 1, 1, i < 8 ? '#f2f4fa' : morro); return; }
+    if (onde === 'templo') { for (let i = 0; i < 6; i++) { const x = 14 + i * 40; ret(x, 34, 12, 28, morro); ret(x - 2, 32, 16, 3, grama); } ret(8, 28, L - 16, 4, morro); return; }
+    if (onde === 'bosque') { for (let i = 0; i < 12; i++) { const x = i * 21, h = 16 + (i * 7) % 11; ret(x + 7, 50, 4, 12, '#5a3a2c'); ret(x, 54 - h, 19, h, morro); ret(x + 3, 51 - h, 13, 4, grama); } return; }
+    if (onde === 'espaco' || onde === 'vale') for (let i = 0; i < 24; i++) ret((i * 61) % L, (i * 17) % 44, 1, 1, '#fff');
+    for (let i = 0; i < L; i += 2) { const m = Math.round(8 * Math.sin(i / 19) + 5 * Math.sin(i / 7 + 2)); ret(i, 48 - m, 2, 16 + m, morro); }
+  }
+  function pintarChao(cores, onde) {
     const [ceu, ceu2, morro, piso, grama] = cores;
     ret(0, 0, L, 36, ceu); ret(0, 36, L, 26, ceu2);
-    for (let i = 0; i < L; i += 2) { const m = Math.round(8 * Math.sin(i / 19) + 5 * Math.sin(i / 7 + 2)); ret(i, 48 - m, 2, 16 + m, morro); }
+    horizonte(onde, morro, grama);
     ret(0, 60, L, A - 60, piso);
     ret(0, 60, L, 3, grama);
     for (let i = 0; i < 26; i++) { const x = (i * 67) % 233, y = 70 + (i * 43) % 164; ret(x, y, 3, 1, grama); ret(x + 1, y - 1, 1, 1, grama); }
@@ -38,11 +47,22 @@
     elipse(L / 2, meio, 46, grama, { fina: 3 }); elipse(L / 2, meio, 8, grama, { cheia: true });
     ret(0, meio - 1, L / 2 - 46, 2, grama); ret(L / 2 + 46, meio - 1, L / 2 - 46, 2, grama);
     ctx.globalAlpha = 1;
-    void t;
+  }
+  // O chão não muda durante a luta: é pintado uma vez e reaproveitado.
+  let piso = null, pisoDe = '';
+  function chao(cores, onde) {
+    const chave = onde + cores;
+    if (chave !== pisoDe) {
+      piso = Object.assign(document.createElement('canvas'), { width: L, height: A });
+      const antes = ctx;
+      ctx = piso.getContext('2d'); pintarChao(cores, onde); ctx = antes;
+      pisoDe = chave;
+    }
+    ctx.drawImage(piso, 0, 0);
   }
 
   // ---------- avisos: o que está para acontecer ----------
-  function preparo(b, q, t) {
+  function preparo(b, q) {
     const a = q.acao;
     if (a?.fase !== 'prepara') return;
     const f = Math.min(1, (b.t - a.ini) / (a.em - a.ini)), inimigo = q.lado === 'rival', cor = inimigo ? PERIGO : corGolpe(q, a.g);
@@ -53,9 +73,8 @@
     else elipse(a.onde.x, Y(a.onde.z), a.g.raio, cor, { cheia: true });
     ctx.globalAlpha = 1;
     elipse(q.x, Y(q.z), q.corpo + 5, cor, { fina: 2, ate: f });
-    void t;
   }
-  function marcas(b, mirando, t) {
+  function marcas(b, mirando) {
     for (const a of b.areas) {
       const inimigo = a.de === 'rival', dono = inimigo ? b.rival : b.eu, cor = inimigo ? PERIGO : corGolpe(dono, a.g), y = Y(a.z);
       if (b.t < a.em) {
@@ -65,7 +84,7 @@
         ctx.globalAlpha = 1; elipse(a.x, y, a.g.raio, cor, { fina: 2 });
       }
     }
-    for (const q of [b.rival, b.eu]) preparo(b, q, t);
+    for (const q of [b.rival, b.eu]) preparo(b, q);
     if (mirando) {
       const { g, v } = mirando, n = Math.hypot(v.x, v.z) || 1, dir = { x: v.x / n, z: v.z / n };
       ctx.globalAlpha = 0.4;
@@ -94,19 +113,27 @@
   }
   function tiro(b, s) {
     const cor = corGolpe(s.de === 'eu' ? b.eu : b.rival, s.g), y = Y(s.z);
-    ctx.globalAlpha = 0.3; elipse(s.x, y, s.g.raio, TINTA, { cheia: true }); ctx.globalAlpha = 1;
+    ctx.globalAlpha = 0.3; elipse(s.x, y, s.raio, TINTA, { cheia: true }); ctx.globalAlpha = 1;
     for (let i = 3; i; i--) ret(s.x - s.vx * i * 0.035 - 3 + i / 2, y - 10 - s.vz * K * i * 0.035 - 3 + i / 2, 7 - i, 7 - i, cor);
-    bola(s.x, y - 10, 6, cor);
-    if (s.de === 'rival') elipse(s.x, y, s.g.raio + 2, PERIGO, { fina: 1.5 });
+    bola(s.x, y - 10, Math.max(4, s.raio * 0.85), cor);
+    if (s.de === 'rival') elipse(s.x, y, s.raio + 2, PERIGO, { fina: 1.5 });
   }
 
   // ---------- lutadores ----------
+  const brancas = {}; // guardadas: recolorir a cada quadro pesa no celular
+  function silhueta(id, pose) {
+    return (brancas[id + pose] ??= (() => {
+      const c = Object.assign(document.createElement('canvas'), { width: T, height: T }), g = c.getContext('2d');
+      PD.desenharSprite(g, id, pose, 0, 0, 'comum');
+      g.globalCompositeOperation = 'source-in'; g.fillStyle = '#fff'; g.fillRect(0, 0, T, T);
+      return c;
+    })());
+  }
   function sprite(id, pose, x, y, olha, variante, branco) {
     ctx.save();
     ctx.translate(Math.round(x) - (olha > 0 ? -T / 2 : T / 2), Math.round(y) - T + 1);
     if (olha > 0) ctx.scale(-1, 1);
-    if (branco) ctx.filter = 'brightness(0) invert(1)';
-    PD.desenharSprite(ctx, id, pose, 0, 0, variante);
+    if (branco) ctx.drawImage(silhueta(id, pose), 0, 0); else PD.desenharSprite(ctx, id, pose, 0, 0, variante);
     ctx.restore();
   }
   function lutador(b, q, t, calmo) {
@@ -161,12 +188,12 @@
   }
 
   // "cartaz" é a palavra grande do começo e do fim.
-  function desenhar(c, b, t, { cores, calmo, mirando, nomes, cartaz }) {
+  function desenhar(c, b, t, { cores, onde, calmo, mirando, nomes, cartaz }) {
     ctx = c;
     ctx.save();
-    chao(cores, t);
+    chao(cores, onde);
     if (!calmo && b.t < abalo) ctx.translate(Math.floor(t / 40) % 2 ? 3 : -3, Math.floor(t / 60) % 2 ? 2 : -1);
-    marcas(b, mirando, t);
+    marcas(b, mirando);
     const coisas = [
       ...[b.eu, b.rival].map((q) => [q.z, () => lutador(b, q, t, calmo)]),
       ...b.tiros.map((s) => [s.z, () => tiro(b, s)]), ...b.areas.map((a) => [a.z, () => explosao(b, a)]), ...b.raios.map((r) => [r.z + r.dir.z * 40, () => jorro(b, r, t)]),

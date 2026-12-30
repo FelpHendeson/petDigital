@@ -415,7 +415,7 @@
     $('painel').hidden = true; $('luta').hidden = false;
     Object.assign($('cena'), { width: PD.palco.L, height: PD.palco.A });
     PD.palco.limpar();
-    arena = { comandos: PD.controles($('comandos'), b, () => modo === 'batalha' && !$('janela').open), ultimo: 0, resto: 0, folga: 1500, fim: 0 };
+    arena = { comandos: PD.controles($('comandos'), b, () => modo === 'batalha' && !$('janela').open), ultimo: 0, resto: 0, folga: 1500, fim: 0, impacto: 0 };
     const botoes = [];
     const extra = (titulo, onclick) => { const x = opcao(titulo, onclick); botoes.push(x); return x; };
     arena.pausa = extra('Pausa', () => pausarLuta());
@@ -451,10 +451,13 @@
     furia() { som('final'); vibrar(80); $('luta-info').textContent = 'O chefe se enfureceu! Os golpes vêm mais depressa.'; },
   };
   function andarLuta(t) {
-    const b = luta, dt = arena.ultimo ? t - arena.ultimo : 0;
+    const b = luta, real = arena.ultimo ? t - arena.ultimo : 0;
+    let dt = real;
     arena.ultimo = t;
+    if (arena.impacto > 0 && !calmo) dt = 0; // o golpe forte congela a cena por um instante
+    arena.impacto -= real;
     if ($('janela').open) { arena.folga = Math.max(arena.folga, 700); arena.comandos.largar(); return; } // conversa, pausa ou tutorial
-    if (dt > 400) return pausarLuta(); // o app saiu da tela
+    if (real > 400) return pausarLuta(); // o app saiu da tela
     if (arena.fim) { if (t >= arena.fim) return acabou(b); }
     else if (arena.folga > 0) arena.folga -= dt;
     else {
@@ -462,14 +465,14 @@
       if (b.fim) { arena.fim = t + 1500; arena.pausa.disabled = true; }
       pintarLuta();
     }
-    for (const a of b.avisos.splice(0)) { PD.palco.avisar(b, a); AVISOS[a.tipo](a); }
+    for (const a of b.avisos.splice(0)) { PD.palco.avisar(b, a); AVISOS[a.tipo](a); if (a.tipo === 'dano' && (a.golpe === 'final' || a.contra)) arena.impacto = 90; }
   }
   function cenaBatalha(t) {
     andarLuta(t);
     if (!luta) return;
     const h = new Date().getHours(), n = PD.noite(Date.now()), onde = luta.onde ? PD.REGIOES[luta.onde].cenario : luta.torneio ? 'templo' : pet.cenario;
     const cartaz = arena.fim ? (luta.tempo ? 'Tempo!' : luta.fim === 'vitoria' ? 'Vitória!' : 'Fim!') : arena.folga > 0 ? (arena.folga > 500 ? 'Prontos?' : 'Já!') : '';
-    PD.palco.desenhar(ctx, luta, t, { cores: CORES[onde][n ? 2 : h >= 17 ? 1 : 0], calmo, mirando: arena.comandos.mirando(), nomes: { eu: nome(), rival: nomeRival(luta) }, cartaz });
+    PD.palco.desenhar(ctx, luta, t, { cores: CORES[onde][n ? 2 : h >= 17 ? 1 : 0], onde, calmo, mirando: arena.comandos.mirando(), nomes: { eu: nome(), rival: nomeRival(luta) }, cartaz });
   }
   function pausarLuta() {
     if (!luta || luta.fim || $('janela').open) return;
@@ -1001,8 +1004,11 @@
       topico('Batalha e ataques',
         `A luta é em tempo real e dura até ${BT.dura} segundos. Se o tempo acabar, vence quem tiver a maior parte da vida.`,
         'Arraste o círculo para andar. Tocar num golpe mira no rival; segurar, arrastar e soltar escolhe a direção.',
-        ...PD.ataques('solarion').map((a, i) => `${['Investida', 'Golpe próprio', 'Técnica do elemento', 'Golpe final'][i]}${['', '', ', a partir de Campeão', ', a partir de Supremo'][i]}: ${['avança e bate de perto, sem elemento', 'voa reto', 'marca o chão e estoura logo depois, com um efeito do elemento', 'demora a sair, prende no lugar e atravessa a arena'][i]}. Volta em ${String(a.recarga).replace('.', ',')} s.`),
+        ...PD.ataques('solarion').map((a, i) => `${['Investida', 'Golpe próprio', 'Técnica do elemento', 'Golpe final'][i]}${['', '', ', a partir de Campeão', ', a partir de Supremo'][i]}: ${['avança e bate de perto, sem elemento', 'voa do jeito do elemento', 'marca o chão e estoura logo depois, com um efeito do elemento', 'demora a sair, prende no lugar e atravessa a arena'][i]}. Volta em ${String(a.recarga).replace('.', ',')} s.`),
         'O vermelho no chão mostra onde o rival vai acertar.',
+        `Golpe próprio de cada elemento: ${Object.entries(PD.TIROS).filter(([e]) => e !== 'neutro').map(([e, t]) => `${PD.ELEMENTOS[e].nome} ${t.como}`).join('; ')}.`,
+        `Cada tipo de rival luta de um jeito: ${Object.entries(PD.ESTILOS).map(([t, e]) => `${PD.TIPOS[t].nome} ${e.como}`).join('; ')}.`,
+        'Depois de levar um golpe, o rival fica mais atento. Espere a hora em vez de apertar tudo.',
         `Esquiva: por um instante nada acerta, e volta em ${String(BT.esquiva.recarga).replace('.', ',')} s. Se um golpe passar por você nessa hora, o seu próximo sai ${BT.contra * 100}% mais forte.`,
         'O atributo mais treinado aparece na luta: Força nos golpes comuns, Mente na técnica e no golpe final, Defesa no dano que ele leva e Agilidade no passo e na esquiva.',
         ...Object.values(PD.ELEMENTOS).filter((e) => e.tecnica).map((e) => `${e.nome}, ${e.tecnica}: ${PD.EFEITOS[e.efeito]}`)),
