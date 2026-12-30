@@ -72,7 +72,7 @@
     pet.equipe.splice(i, 1);
     for (const q of [g, p]) PD.lembrar(pet, q, 'fusão', agora);
     Object.assign(pet, {
-      id, variante: maisRara(p.variante, g.variante), cor: null, herdados: [p.id, g.id], pais: [PD.nomeDe(p), PD.nomeDe(g)], apelido: '',
+      id, variante: maisRara(p.variante, g.variante), cor: null, herdados: [p.id, g.id], pais: [PD.nomeDe(p), PD.nomeDe(g)], apelido: '', meta: '',
       poder: poderDaFusao(p, g), atributos: PD.distribuir(poderDaFusao(p, g), Object.fromEntries(Object.keys(PD.ATRIBUTOS).map((a) => [a, p.atributos[a] + g.atributos[a]]))), amizade: Math.max(p.amizade, g.amizade),
       heranca: Math.max(p.heranca, g.heranca), geracao: Math.max(p.geracao, g.geracao),
       totalVitorias: somar('totalVitorias'), totalBatalhas: somar('totalBatalhas'), treinos: somar('treinos'), nascidoEm: agora,

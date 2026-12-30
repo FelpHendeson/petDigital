@@ -131,6 +131,8 @@
     carinho: 1, comida: 1, limpar: 1, remedio: 2, treinoPerfeito: 1, vitoria: 1, bola: 2, // ganhos
     descuido: 6, acordar: 2, // perdas
   };
+  // Coisas que ele acha no chão enquanto está acordado, com o jogo aberto ou fechado. "minutos" são reais.
+  PD.NO_CHAO = { minutos: 40, max: 3, moedas: [2, 4], item: 0.08, itens: ['fruta', 'bola'] };
   PD.PISTA = 3; // vitórias ou treinos perfeitos para descobrir um requisito de forma rara
 
   // Rotas de evolução, na ordem em que são testadas: vale a primeira com todas as condições cumpridas.
@@ -343,5 +345,6 @@
   };
 
   PD.PREMIO_MISSAO = 15;
+  PD.PREMIO_TRES = { moedas: 20, item: 'fruta' }; // por cumprir as três do dia
   PD.PREMIO_VITORIA = { novato: 10, campeao: 18, supremo: 28, lendario: 40, fusao: 50 };
 })((globalThis.PD ??= {}));
