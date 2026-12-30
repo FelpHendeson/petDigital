@@ -33,6 +33,7 @@
     correio: { de: '', seq: 0, ...p.correio }, // última carta do servidor já aplicada neste jogo (online.js)
     envios: [...(p.envios ?? [])], // o que saiu numa troca e o servidor ainda não confirmou
     passos: { saldo: 0, total: 0, ...p.passos, dias: { ...p.passos?.dias } },
+    jogos: { dia: '', moedas: 0, amizade: 0, premio: false, partidas: 0, ...p.jogos, recordes: { ...p.jogos?.recordes } }, // mini games (jogos.js)
     opcoes: { som: true, vibrar: true, avisos: false, tutorial: [], ...p.opcoes },
   });
 
