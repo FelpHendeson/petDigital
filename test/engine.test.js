@@ -2,10 +2,12 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../js/creatures.js');
 require('../js/engine.js');
+require('../js/arena.js');
 require('../js/equipe.js');
 const PD = globalThis.PD;
-// Um turno inteiro: o nosso golpe e, se o rival revidar, a defesa.
-const turno = (p, b, qual, precisao, rng, defesa = 0) => { const r = PD.golpear(p, b, qual, precisao, rng); return r.espera ? PD.defender(p, b, defesa, rng) : r; };
+// Deixa os dois parados frente a frente, com o rival sem reagir, e solta um golpe até ele acontecer.
+const encostar = (b) => { Object.assign(b.eu, { x: 90, z: 120 }); Object.assign(b.rival, { x: 130, z: 120 }); b.rival.ia.proximo = Infinity; b.rival.ia.reflexo = 0; };
+const golpe = (b, id, passos = 60) => { b.eu.pronto[id] = 0; b.eu.acao = null; encostar(b); const antes = b.rival.hp; PD.arena.passo(b, { golpe: id }); for (let i = 0; i < passos && !b.fim; i++) { b.rival.ia.muda = Infinity; b.rival.ia.dir = { x: 0, z: 0 }; PD.arena.passo(b); } return antes - b.rival.hp; };
 
 const MIN = 60000;
 const DIA = new Date(2026, 0, 10, 9, 0).getTime(); // 9h da manhã
@@ -173,7 +175,7 @@ test('o poder é sempre a soma dos atributos', () => {
   assert.equal(somaDe(p), 7);
   const { batalha: b } = PD.novaBatalha(p);
   b.rival.hp = 1;
-  PD.golpear(p, b, 'rapido', 1);
+  golpe(b, 'rapido'); PD.concluir(p, b);
   assert.deepEqual([b.fim, p.poder, somaDe(p)], ['vitoria', 8, 8]);
   for (const [total, pesos] of [[0, {}], [10, {}], [110, { forca: 90, defesa: 60 }], [44, { forca: 44 }], [5, { forca: 1, defesa: 1, agilidade: 1 }]]) assert.equal(somaDe({ atributos: PD.distribuir(total, pesos) }), total);
   const exatos = { forca: 13, defesa: 7, agilidade: 1, mente: 29 };
@@ -232,36 +234,39 @@ test('jogo da 7.0 ganha atributos e amizade, também na Equipe', () => {
   assert.deepEqual(PD.migrar(structuredClone(p), DIA), p, 'migrar de novo não muda nada');
 });
 
-test('mirar bem vence, mirar mal perde', () => {
-  const taxa = (precisao) => {
+test('quem joga bem vence mais, e ninguém trava', () => {
+  let semente = 11;
+  const sorte = () => (semente = (semente * 48271) % 2147483647) / 2147483647;
+  const taxa = (poder, jogador) => {
     let v = 0;
-    for (let i = 0; i < 400; i++) {
-      const p = pet('brasalto', { poder: 5 });
-      const b = PD.novaBatalha(p).batalha;
-      while (!b.fim) turno(p, b, b.eu.carga ? 'especial' : 'rapido', precisao);
+    for (let i = 0; i < 60; i++) {
+      const { batalha: b } = PD.novaAventura(pet('raiozil', { poder, aventura: { bosque: 6, costa: 5 } }), 'costa', false, sorte);
+      b.eu.ia = Object.assign(PD.arena.novaIa(b.eu), jogador);
+      while (!b.fim) PD.arena.passo(b, PD.arena.pensar(b, b.eu, b.rival, sorte));
+      assert.ok(b.t <= PD.BATALHA.dura * 60);
+      for (const q of [b.eu, b.rival]) assert.ok(q.x >= 0 && q.x <= PD.arena.larg && q.z >= 0 && q.z <= PD.arena.fundo && Number.isFinite(q.hp));
       if (b.fim === 'vitoria') v++;
     }
-    return v / 400;
+    return v / 60;
   };
-  assert.ok(taxa(0.9) > 0.85);
-  assert.ok(taxa(0.1) < 0.5);
+  assert.ok(taxa(3, { pausa: 1, reflexo: 0.5, erro: 0.08 }) > 0.8);
+  assert.ok(taxa(3, { pausa: 3, reflexo: 0, erro: 0.5 }) < 0.3);
 });
 
 test('efeitos dos ataques', () => {
-  const luta = (id, carga = 3) => {
-    const p = pet(id, { poder: 20 }), { batalha: b } = PD.novaBatalha(p, () => 0.99);
-    Object.assign(b.eu, { carga, hp: 50 });
-    b.rival.hp = b.rival.max = 5000;
-    return [p, b];
-  };
-  let [p, b] = luta('raiozil');
-  const r = turno(p, b, 'tecnica', 0.5);
-  assert.ok(r.presoRival && !r.dele && !b.rival.preso);
-  assert.equal(b.eu.carga, 1);
-  [p, b] = luta('auralume');
-  assert.ok(turno(p, b, 'tecnica', 0.5).meio.eu > 50);
-  [p, b] = luta('fornalux');
-  assert.ok(turno(p, b, 'tecnica', 0.5).queimaRival > 0);
+  const luta = (id) => { const { batalha: b } = PD.novaBatalha(pet(id, { poder: 20 }), () => 0.99); b.eu.hp = 50; b.rival.hp = b.rival.max = 5000; return b; };
+  let b = luta('raiozil');
+  golpe(b, 'tecnica', 60);
+  assert.ok(b.rival.presoAte > b.t && !b.rival.preso);
+  const { x, z } = b.rival;
+  PD.arena.passo(b);
+  assert.deepEqual([b.rival.x, b.rival.z], [x, z], 'paralisado não anda');
+  b = luta('auralume'); golpe(b, 'tecnica');
+  assert.ok(b.eu.hp > 50);
+  b = luta('fornalux'); const antes = golpe(b, 'tecnica', 52);
+  for (let i = 0; i < 200; i++) PD.arena.passo(b);
+  assert.equal(b.rival.queima, 0);
+  assert.equal(5000 - b.rival.hp, antes + 3 * 5000 * PD.BATALHA.queima, 'três segundos de fogo');
   assert.deepEqual(PD.ataques('brasalto').map((a) => !!a.falta), [false, false, true, true]);
   assert.deepEqual(PD.ataques('fenixal').map((a) => !!a.falta), [false, false, false, false]);
 });
@@ -418,7 +423,7 @@ test('as vitórias do Memorial valem para as conquistas de quem atualiza', () =>
 });
 
 // ---------- aventura ----------
-const vencer = (p, b) => { b.rival.hp = 1; return turno(p, b, 'rapido', 0.5, () => 0.5); };
+const vencer = (p, b) => { b.rival.hp = 1; golpe(b, 'rapido'); return PD.concluir(p, b, () => 0.5); };
 const entrar = (p, id, explorar, rng) => { p.energia = 5; return PD.novaAventura(p, id, explorar, rng); };
 
 test('a trilha leva ao chefe, e o chefe abre a próxima região', () => {
@@ -448,7 +453,8 @@ test('perder não faz voltar atrás, e rival fraco demais não conta para evolui
   const p = pet('fornalux', { aventura: { bosque: 3 } });
   let { batalha: b } = entrar(p, 'bosque');
   b.eu.hp = 1; b.rival.max = b.rival.hp = 9999;
-  turno(p, b, 'rapido', 0, () => 0.5);
+  while (!b.fim) PD.arena.passo(b);
+  PD.concluir(p, b, () => 0.5);
   assert.deepEqual([b.fim, p.aventura.bosque], ['derrota', 3]);
   const forte = pet('fenixal');
   ({ batalha: b } = entrar(forte, 'bosque'));
@@ -464,18 +470,18 @@ test('o último chefe dá também um ovo raro', () => {
 });
 
 test('recrutar: só ferido, resposta certa acalma, errada irrita', () => {
-  const p = pet('fornalux', { mochila: { fruta: 1 } });
+  const p = pet('fornalux', { mochila: { fruta: 1 } }), folego = () => { b.t += PD.AVENTURA.folego * 60; };
   const { batalha: b } = entrar(p, 'bosque'); // musgoto, Guardião: prefere fruta
   assert.equal(PD.puxarConversa(p, b).ok, false);
-  Object.assign(b.rival, { hp: Math.floor(b.rival.max / 2), prepara: 'rapido' });
+  b.rival.hp = Math.floor(b.rival.max / 2);
   const fala = PD.puxarConversa(p, b).msg;
   assert.equal(PD.puxarConversa(p, b).msg, fala, 'a fala fica até ser respondida');
-  const errada = Object.keys(PD.RESPOSTAS).find((k) => k !== b.fala.humor);
-  assert.ok(PD.responder(p, b, errada).espera);
-  PD.defender(p, b, 0);
-  assert.equal(b.paciencia, 1);
-  PD.puxarConversa(p, b);
-  assert.equal(PD.responder(p, b, b.fala.humor).dele, null);
+  assert.equal(PD.responder(p, b, Object.keys(PD.RESPOSTAS).find((k) => k !== b.fala.humor)).certa, false);
+  assert.deepEqual([b.paciencia, b.rival.ia.proximo], [1, b.t], 'ataca na hora');
+  assert.equal(PD.puxarConversa(p, b).ok, false, 'é preciso lutar um pouco antes de falar de novo');
+  folego(); PD.puxarConversa(p, b);
+  assert.ok(PD.responder(p, b, b.fala.humor).certa);
+  folego();
   const r = PD.presentear(p, b, 'fruta');
   assert.ok(r.adorou);
   assert.deepEqual([b.fim, p.aliados, p.aliado, p.mochila, p.aventura.bosque, p.vitorias], ['aliado', { musgoto: 1 }, 'musgoto', {}, 1, 0]);
@@ -486,32 +492,29 @@ test('recrutar: só ferido, resposta certa acalma, errada irrita', () => {
 
 test('na segunda resposta errada a conversa acaba', () => {
   const p = pet('fenixal'), { batalha: b } = entrar(p, 'bosque');
-  Object.assign(b.rival, { hp: 5, prepara: 'rapido' });
-  for (let i = 0; i < 2; i++) { PD.puxarConversa(p, b); PD.responder(p, b, Object.keys(PD.RESPOSTAS).find((k) => k !== b.fala.humor)); PD.defender(p, b, 1); b.rival.prepara = 'rapido'; }
+  b.rival.hp = 5;
+  for (let i = 0; i < 2; i++) { PD.puxarConversa(p, b); PD.responder(p, b, Object.keys(PD.RESPOSTAS).find((k) => k !== b.fala.humor)); b.t += 999; }
   assert.equal(PD.puxarConversa(p, b).ok, false);
 });
 
-test('o aliado ataca uma vez por luta, sem gastar a vez', () => {
+test('o aliado ataca uma vez por luta', () => {
   const p = pet('fornalux', { aliados: { marejao: 1 }, aliado: 'marejao' }), { batalha: b } = PD.novaBatalha(p);
   b.rival.hp = b.rival.max = 999;
-  const r = PD.chamarAliado(p, b);
-  assert.ok(r.ok && r.meu.dano > 1 && !r.dele && b.rival.hp < 999);
+  assert.ok(PD.arena.ajudar(b) && b.rival.hp < 999);
   assert.ok(b.eu.escudo, 'o escudo da técnica de Água protege o pet');
-  assert.equal(b.eu.carga, 1);
-  assert.equal(PD.chamarAliado(p, b).ok, false);
+  assert.equal(PD.arena.ajudar(b), false);
   const outra = PD.novaBatalha(p).batalha;
   outra.rival.hp = 1;
-  PD.chamarAliado(p, outra);
+  PD.arena.ajudar(outra);
   assert.equal(outra.fim, 'vitoria');
 });
 
 test('o chefe se enfurece uma vez, com metade da vida', () => {
-  const p = pet('fornalux', { aventura: { bosque: 5 } }), { batalha: b } = entrar(p, 'bosque');
-  b.rival.carga = 0;
-  b.rival.hp = Math.floor(b.rival.max / 2) + 1;
-  b.eu.hp = 999;
-  assert.ok(turno(p, b, 'rapido', 0, () => 0).furia);
-  assert.ok(!turno(p, b, 'rapido', 0, () => 0).furia);
+  const { batalha: b } = entrar(pet('fornalux', { aventura: { bosque: 5 } }), 'bosque'), { pausa } = b.rival.ia;
+  b.rival.hp = b.rival.max = 5000; b.rival.hp = 2501;
+  golpe(b, 'rapido'); golpe(b, 'rapido');
+  assert.equal(b.avisos.filter((a) => a.tipo === 'furia').length, 1);
+  assert.equal(b.rival.ia.pausa, pausa * PD.BATALHA.furia);
 });
 
 test('cada ovo tem o próprio sorteio, e o raro sempre traz variante', () => {
@@ -551,26 +554,28 @@ test('regiões: criaturas existem, o poder só sobe e todo rival da trilha pode 
   }
 });
 
-test('anúncio, guarda, contra-ataque, ritmo e defesa', () => {
-  const luta = () => { const p = pet('raiozil', { poder: 20 }), { batalha: b } = PD.novaBatalha(p, () => 0.5); Object.assign(b.rival, { id: 'raiozil', hp: 9999, max: 9999, carga: 0, prepara: 'rapido' }); b.eu.hp = b.eu.max = 9999; return [p, b]; };
-  const meio = () => 0.5;
-  const levou = (guarda, defesa) => { const [p, b] = luta(); if (guarda) PD.golpear(p, b, 'guarda', 0, meio); else PD.golpear(p, b, 'rapido', 0.5, meio); return PD.defender(p, b, defesa, meio); };
-  assert.equal(levou(false, 0).golpeDele, 'Investida', 'faz o que anunciou');
-  assert.ok(levou(true, 0).dele.dano < levou(false, 0).dele.dano / 2);
-  assert.ok(levou(false, 1).dele.dano < levou(false, 0).dele.dano / 2 && levou(false, 1).perfeita);
+test('na arena: recarga, esquiva na hora certa, contra-ataque e fim do tempo', () => {
+  const luta = () => { const { batalha: b } = PD.novaBatalha(pet('raiozil', { poder: 20, herdados: ['gotim'] }), () => 0.5); b.rival.hp = b.rival.max = b.eu.hp = b.eu.max = 9999; encostar(b); return b; };
+  let b = luta();
+  PD.arena.passo(b, { golpe: 'especial' });
+  assert.equal(b.eu.pronto.especial, 1 + 2.2 * 60);
+  assert.equal(b.eu.pronto['herdado-gotim'], 1 + PD.BATALHA.entreTiros * 60, 'os golpes que voam dividem a espera');
+  assert.equal(b.eu.pronto.rapido, 0);
+  for (let i = 0; i < 40; i++) PD.arena.passo(b, { golpe: 'especial' });
+  assert.equal(b.avisos.filter((a) => a.tipo === 'solta' && a.quem === 'eu').length, 1, 'insistir não passa por cima da recarga');
 
-  const [p, b] = luta(), dano = (qual) => { b.eu.carga = 3; b.rival.prepara = 'rapido'; const r = PD.golpear(p, b, qual, 0.5, meio), d = r.meu?.dano; if (r.espera) PD.defender(p, b, 0, meio); return d; };
-  const base = dano('rapido');
-  assert.equal(dano('rapido'), base, 'repetir não rende ritmo');
-  dano('especial');
-  assert.ok(dano('rapido') > base * 1.2);
-  dano('rapido'); dano('guarda');
-  assert.ok(dano('rapido') > base * 1.4, 'contra-ataque depois de segurar um golpe');
+  const normal = golpe(luta(), 'rapido');
+  b = luta();
+  const g = b.rival.golpes[0];
+  b.tiros.push({ de: 'rival', g: { ...g, raio: 7, vel: 175 }, x: 100, z: 120, vx: -175, vz: 0, fim: 999 });
+  PD.arena.passo(b, { esquiva: true, z: 1 });
+  assert.equal(b.eu.hp, 9999);
+  assert.ok(b.avisos.some((a) => a.tipo === 'desviou' && a.quem === 'eu') && b.eu.contraAte > b.t);
+  for (let i = 0; i < 20; i++) PD.arena.passo(b);
+  assert.ok(golpe(b, 'rapido') >= Math.floor(normal * 1.4), 'contra-ataque');
+  assert.ok(Math.abs(golpe(b, 'rapido') - normal) <= 1, 'só um');
 
-  b.rival.prepara = 'guarda'; b.eu.carga = 3;
-  const r = PD.golpear(p, b, 'rapido', 0.5, meio);
-  assert.ok(r.bloqueio && r.guardaRival && !r.espera && r.meu.dano < base);
-  assert.notEqual(b.rival.prepara, 'guarda', 'nunca duas guardas seguidas');
-  b.rival.prepara = 'guarda'; b.eu.carga = 3;
-  assert.equal(PD.golpear(p, b, 'tecnica', 0.5, meio).bloqueio, false, 'a técnica atravessa');
+  b = luta(); b.t = PD.BATALHA.dura * 60 - 1; b.eu.hp = 9000;
+  PD.arena.passo(b);
+  assert.deepEqual([b.fim, b.tempo], ['derrota', true], 'no fim do tempo vale a parte da vida');
 });

@@ -424,7 +424,7 @@
   }
 
   // O que o treino mudou no jeito de lutar, em multiplicadores perto de 1: Força nos golpes comuns, Mente na técnica e
-  // no golpe final, Defesa no dano recebido e Agilidade no tempo para se defender. Mesma conta de interno.retrato.
+  // no golpe final, Defesa no dano recebido e Agilidade no passo e na esquiva. Mesma conta de interno.retrato.
   const NEUTRO = { ataque: 1, defesa: 1, agilidade: 1, tecnica: 1 };
   function atributosDeLuta(p) {
     const { forca = 0, defesa = 0, agilidade = 0, mente = 0 } = p.atributos ?? {}, media = (forca + defesa + agilidade + mente) / 4;
@@ -432,14 +432,14 @@
     return { ataque: vezes(forca), defesa: vezes(defesa), agilidade: vezes(agilidade), tecnica: vezes(mente) };
   }
   const vidaDe = (poder) => Math.round(50 + poder * 1.5);
-  const lado = (quem, variante, poder, hp) => ({ id: quem, variante, poder, hp, max: hp, carga: 1, queima: 0, escudo: false, fraco: 0, preso: false, perfil: NEUTRO });
+  const lado = (quem, variante, poder, hp) => ({ id: quem, variante, poder, hp, max: hp, queima: 0, escudo: false, fraco: 0, preso: false, perfil: NEUTRO });
   function armar(p, rival, extra, rng) {
     p.energia--;
     const meu = poderTotal(p);
     const minha = Math.round(vidaDe(meu) * (p.amuleto ? 1.3 : 1) * (p.variante === 'cristal' ? 1.15 : 1));
     p.amuleto = false;
     const aliado = p.aliados[p.aliado] ? { id: p.aliado, nivel: p.aliados[p.aliado], usado: false } : null;
-    return sim('', { batalha: preparar({ eu: { ...lado(p.id, tinta(p), meu, minha), herdados: p.herdados, perfil: atributosDeLuta(p) }, rival, aliado, fim: null, ...extra }, rng) });
+    return sim('', { batalha: PD.arena.entrar({ eu: { ...lado(p.id, tinta(p), meu, minha), herdados: p.herdados, perfil: atributosDeLuta(p) }, rival, aliado, fim: null, ...extra }, rng) });
   }
 
   function novaBatalha(p, rng = Math.random) {
@@ -461,115 +461,54 @@
   const vantagemTipo = (a, b) => [0.87, 1, 1.15][1 + vence(PD.TIPOS, PD.CRIATURAS[a].tipo, PD.CRIATURAS[b].tipo)];
   const vantagem = (a, b) => vantagemElemento(a, b) * vantagemTipo(a, b);
 
-  // Os quatro ataques de uma criatura, mais os que ela herdou. "gesto" é como se executa (gestos.js);
-  // "alvo" e "ritmo" são o tamanho e a velocidade da mira.
+  // Os quatro ataques de uma criatura, mais os que ela herdou. "forma" é como o golpe acontece na arena:
+  // investida (vai com o corpo), tiro (voa reto), area (marca o chão e estoura) e raio (atravessa a arena).
+  // Em segundos: "prepara" antes de sair, "recarga" até poder usar de novo, "inicio" até a primeira vez.
+  // "peso" é a preferência do rival na hora de escolher.
+  const TIRO = { forma: 'tiro', prepara: 0.2, vel: 175, raio: 7, alcance: 230, inicio: 0 };
   function ataques(id, herdados = []) {
     const c = PD.CRIATURAS[id], e = PD.ELEMENTOS[c.elemento];
     const nivel = Object.keys(PD.ESTAGIOS).indexOf(c.estagio);
     return [
-      { id: 'rapido', nome: 'Investida', custo: 0, mult: 0.7, gesto: 'toques', desc: 'Sem elemento. Rende 1 de carga.' },
-      { id: 'especial', nome: c.golpe, custo: 1, mult: 1.1, gesto: 'mira', alvo: 0.16, ritmo: 720, desc: 'Golpe próprio.' },
-      { id: 'tecnica', nome: e.tecnica, custo: 2, mult: 0.8, gesto: 'alvos', efeito: e.efeito, desc: PD.EFEITOS[e.efeito], falta: nivel < 3 && 'Campeão' },
-      { id: 'final', nome: e.final, custo: 3, mult: 2.1, gesto: 'segurar', desc: 'Muito forte e difícil de acertar.', falta: nivel < 4 && 'Supremo' },
-      ...herdados.filter((h) => h !== id).map((h) => ({ id: `herdado-${h}`, de: h, nome: PD.CRIATURAS[h].golpe, custo: 1, mult: 1, gesto: 'mira', alvo: 0.16, ritmo: 720, desc: `Herdado, de ${PD.ELEMENTOS[PD.CRIATURAS[h].elemento].nome}.` })),
+      { id: 'rapido', nome: 'Investida', mult: 0.7, forma: 'investida', prepara: 0.1, recarga: 1, inicio: 0, alcance: 62, peso: 3, desc: 'Avança e bate de perto. Sem elemento.' },
+      { id: 'especial', nome: c.golpe, mult: 1.1, ...TIRO, recarga: 2.2, peso: 4, desc: 'Golpe próprio. Voa reto.' },
+      { id: 'tecnica', nome: e.tecnica, mult: 0.8, efeito: e.efeito, forma: 'area', prepara: 0.15, demora: 0.65, raio: 30, alcance: 150, recarga: 7, inicio: 2, peso: 3, desc: PD.EFEITOS[e.efeito], falta: nivel < 3 && 'Campeão' },
+      { id: 'final', nome: e.final, mult: 2.1, forma: 'raio', prepara: 0.7, raio: 11, alcance: 400, recarga: 13, inicio: 7, peso: 6, desc: 'Demora a sair, mas atravessa a arena.', falta: nivel < 4 && 'Supremo' },
+      ...herdados.filter((h) => h !== id).map((h) => ({ id: `herdado-${h}`, de: h, nome: PD.CRIATURAS[h].golpe, mult: 1, ...TIRO, recarga: 3.5, peso: 3, desc: `Herdado, de ${PD.ELEMENTOS[PD.CRIATURAS[h].elemento].nome}.` })),
     ];
   }
-  const CARGA_MAX = 3;
   const BT = PD.BATALHA;
 
-  function atacar(de, para, ataque, precisao, forca) {
-    const notas = [];
-    de.carga = Math.min(CARGA_MAX, de.carga - ataque.custo + (ataque.custo ? 0 : 1) + (precisao >= BT.perfeita ? 1 : 0));
-    const vant = ataque.custo ? vantagem(ataque.de ?? de.id, para.id) : vantagemTipo(de.id, para.id);
+  // Um golpe que acertou. O servidor repete esta conta (interno.atacar).
+  function atacar(de, para, ataque, forca) {
+    const notas = [], vant = ataque.id !== 'rapido' ? vantagem(ataque.de ?? de.id, para.id) : vantagemTipo(de.id, para.id);
     let dano = (8 + de.poder * 0.35) * ataque.mult * forca * vant;
     if (de.fraco) { dano *= 0.6; de.fraco--; }
-    if (para.escudo) { dano *= 0.5; para.escudo = false; notas.push('O escudo segurou metade.'); }
+    if (para.escudo) { dano *= 0.5; para.escudo = false; notas.push('Escudo!'); }
     dano = Math.max(1, Math.round(dano));
     para.hp = Math.max(0, para.hp - dano);
     const curar = (n) => { de.hp = Math.min(de.max, de.hp + Math.round(n)); };
-    if (ataque.efeito === 'queima') { para.queima = 3; notas.push('Está em chamas!'); }
+    if (ataque.efeito === 'queima') { para.queima = 3; notas.push('Em chamas!'); }
     if (ataque.efeito === 'drena') { curar(dano / 2); notas.push('Sugou vida!'); }
     if (ataque.efeito === 'paralisa') { para.preso = true; notas.push('Paralisou!'); }
-    if (ataque.efeito === 'escudo') { de.escudo = true; notas.push('Ergueu um escudo!'); }
-    if (ataque.efeito === 'cura') { curar(de.max / 5); notas.push('Recuperou vida!'); }
+    if (ataque.efeito === 'escudo') { de.escudo = true; notas.push('Ergueu escudo!'); }
+    if (ataque.efeito === 'cura') { curar(de.max * BT.cura); notas.push('Recuperou vida!'); }
     if (ataque.efeito === 'fraqueza') { para.fraco = 2; notas.push('Enfraqueceu!'); }
-    return { dano, notas };
+    return { dano, vant, notas };
   }
   function queimar(quem) {
     if (!quem.queima || !quem.hp) return 0;
     quem.queima--;
-    const n = Math.min(quem.hp, Math.max(1, Math.round(quem.max * 0.06)));
+    const n = Math.min(quem.hp, Math.max(1, Math.round(quem.max * BT.queima)));
     quem.hp -= n;
     return n;
   }
+  const forcaDoGolpe = (de, para, qual, contra) => BT.dano * (contra ? 1 + BT.contra : 1) * (de.lado === 'rival' ? BT.forcaRival : 1) * ((qual === 'tecnica' || qual === 'final' ? de.perfil.tecnica : de.perfil.ataque) / para.perfil.defesa);
 
-  // Todo turno devolve o mesmo relato: { meu, dele, golpeDele, presoRival, furia, meio, moedas, eventos, ... }.
-  const relato = () => ({ meu: null, dele: null, golpeDele: null, presoRival: false, furia: false, espera: false, eventos: [], moedas: 0 });
-  const foto = (b) => ({ eu: b.eu.hp, rival: b.rival.hp });
-  // Online, o servidor refaz a luta: a precisão vai arredondada, igual nos dois lados.
-  const medir = (b, v) => { const n = limitar(v || 0, 0, 1); return b.online ? Math.round(n * 1000) / 1000 : n; };
-  const carregar = (quem) => { quem.carga = Math.min(CARGA_MAX, quem.carga + 1); };
-
-  // O rival escolhe agora o que fará na próxima vez dele, e a tela mostra. Nunca duas guardas seguidas.
-  function preparar(b, rng) {
-    const { rival } = b, sorte = rng(), opcoes = ataques(rival.id, rival.herdados).filter((a) => !a.falta && a.custo <= rival.carga);
-    const guarda = rival.carga < CARGA_MAX && rival.prepara !== 'guarda' ? BT.guardaRival : 0;
-    rival.prepara = sorte < guarda ? 'guarda' : opcoes[Math.floor((sorte - guarda) / (1 - guarda) * opcoes.length)].id;
-    return b;
-  }
-  const pesoDoPerfil = (de, para, qual) => (qual === 'tecnica' || qual === 'final' ? de.perfil.tecnica : de.perfil.ataque) / para.perfil.defesa;
-  const golpePreparado = (b) => ataques(b.rival.id, b.rival.herdados).find((a) => a.id === b.rival.prepara) ?? null; // null: guarda
-
-  // A nossa metade do turno: "qual" é um ataque ou 'guarda', e a precisão vai de 0 a 1 (na mosca).
-  // Se o relato vier com "espera", o golpe do rival está no ar: o turno só acaba com defender().
-  function golpear(p, b, qual, precisao, rng = Math.random) {
-    const mira = medir(b, precisao), r = relato();
-    if (b.online) b.jogadas.push([qual, mira, 0]);
-    if (qual === 'guarda') { carregar(b.eu); b.guarda = r.guarda = true; }
-    else {
-      b.ritmo = !b.ultimo || b.ultimo === qual ? 0 : Math.min(BT.ritmoMax, b.ritmo + 1);
-      b.ultimo = qual;
-      r.contra = !!b.contra;
-      b.contra = false;
-      r.bloqueio = b.rival.prepara === 'guarda' && qual !== 'tecnica'; // a técnica passa pela guarda
-      r.meu = atacar(b.eu, b.rival, ataques(b.eu.id, b.eu.herdados).find((a) => a.id === qual), mira, (0.3 + mira * 1.2) * (1 + b.ritmo * BT.ritmo) * (r.contra ? 1 + BT.contra : 1) * (r.bloqueio ? BT.guarda : 1) * pesoDoPerfil(b.eu, b.rival, qual));
-    }
-    r.queimaRival = queimar(b.rival);
-    enfurecer(b, r);
-    return vezDoRival(p, b, r, rng);
-  }
-
-  function vezDoRival(p, b, r, rng) {
-    r.meio = foto(b); // vida no meio do turno, para a tela mostrar por partes
-    if (b.rival.hp && b.rival.preso) { b.rival.preso = false; r.presoRival = true; }
-    else if (b.rival.hp && b.rival.prepara === 'guarda') { carregar(b.rival); r.guardaRival = true; preparar(b, rng); }
-    else if (b.rival.hp) { r.espera = true; b.espera = r; return r; }
-    return fecharTurno(p, b, r, rng);
-  }
-  // A outra metade. precisao: 0 (não defendeu) a 1 (no instante exato).
-  function defender(p, b, precisao, rng = Math.random) {
-    const r = b.espera, defesa = medir(b, precisao), golpe = golpePreparado(b);
-    b.espera = null; r.espera = false;
-    if (b.online) b.jogadas.at(-1)[2] = defesa;
-    r.golpeDele = golpe.nome;
-    r.dele = atacar(b.rival, b.eu, golpe, 0, (0.5 + rng() * 0.7) * BT.forcaRival * (1 - BT.defesa * defesa) * (b.guarda ? BT.guarda : 1) * pesoDoPerfil(b.rival, b.eu, golpe.id));
-    r.defesa = defesa;
-    if (b.guarda) b.contra = true;
-    r.perfeita = defesa >= BT.perfeita;
-    if (r.perfeita) carregar(b.eu);
-    preparar(b, rng);
-    return fecharTurno(p, b, r, rng);
-  }
-  function fecharTurno(p, b, r, rng) {
-    if (b.rival.hp) r.queimaEu = queimar(b.eu);
-    b.guarda = false;
-    return terminar(p, b, r, rng);
-  }
-
-  function terminar(p, b, r, rng) {
-    if (b.online && b.jogadas.length >= PD.ONLINE.turnos && b.rival.hp) b.eu.hp = 0;
-    if (b.rival.hp && b.eu.hp) return r;
-    b.fim = b.eu.hp ? 'vitoria' : 'derrota';
+  // A arena decidiu quem venceu; aqui sai o que isso rende: { moedas, eventos, pista, ... }.
+  const relato = () => ({ eventos: [], moedas: 0 });
+  function concluir(p, b, rng = Math.random) {
+    const r = relato();
     if (b.online) return r; // energia, vitória e prêmio só com o servidor (online.js)
     p.totalBatalhas++;
     if (b.fim === 'vitoria') {
@@ -618,16 +557,7 @@
     }
     const vida = Math.round(vidaDe(alvo.poder) * (alvo.chefe ? AV.vidaChefe : 1));
     const rival = lado(alvo.id, alvo.variante ?? sortearVariante(1, rng), alvo.poder, vida);
-    if (alvo.chefe) rival.carga = 2;
-    return armar(p, rival, { onde: id, chefe: alvo.chefe, explorar, facil: alvo.poder < poderTotal(p) * AV.facil, confianca: 0, paciencia: AV.paciencia, fala: null }, rng);
-  }
-
-  // Uma vez por luta, ao cair para metade da vida, o chefe enche a carga.
-  function enfurecer(b, r) {
-    if (!b.chefe || b.furia || !b.rival.hp || b.rival.hp > b.rival.max / 2) return;
-    b.furia = r.furia = true;
-    b.rival.carga = CARGA_MAX;
-    b.rival.prepara = golpeAliado(b.rival.id).id; // e já anuncia o mais forte que tem
+    return armar(p, rival, { onde: id, chefe: alvo.chefe, explorar, facil: alvo.poder < poderTotal(p) * AV.facil, confianca: 0, paciencia: AV.paciencia, fala: null, conversaEm: 0 }, rng);
   }
 
   const guardarOvo = (p, ovo) => { p.ninho[ovo] = (p.ninho[ovo] ?? 0) + 1; return ovo; };
@@ -654,10 +584,11 @@
     if (b.chefe) return nao('Chefes não aceitam conversa.');
     if ((p.aliados[b.rival.id] ?? 0) >= AV.nivelMax) return nao('Já é aliado no nível máximo.');
     if (!b.paciencia) return nao('Ele não quer mais conversa.');
+    if (b.t < b.conversaEm) return nao('Espere um pouco para falar de novo.');
     if (b.rival.hp > b.rival.max * AV.escuta) return nao('Só com metade da vida.');
     return sim();
   }
-  // Ele diz algo, e o humor da fala indica a resposta. Não gasta a vez, e a fala fica até ser respondida.
+  // Ele diz algo, e o humor da fala indica a resposta. A luta espera, e a fala fica até ser respondida.
   function puxarConversa(p, b, rng = Math.random) {
     const pode = podeConversar(p, b);
     if (!pode.ok) return pode;
@@ -669,7 +600,7 @@
   }
   function confiar(p, b, r, quanto) {
     b.confianca = Math.min(AV.confianca, b.confianca + quanto);
-    r.meio = foto(b);
+    b.conversaEm = b.t + AV.folego * PD.arena.SEG;
     if (b.confianca < AV.confianca) return r;
     const { id } = b.rival, reg = regiao(p, b.onde);
     b.fim = 'aliado';
@@ -680,14 +611,16 @@
     r.aliado = { id, nivel: p.aliados[id] };
     return r;
   }
-  function responder(p, b, resposta, rng = Math.random) {
+  function responder(p, b, resposta) {
     const r = relato();
     r.certa = resposta === b.fala.humor;
     b.fala = null;
     if (r.certa) return confiar(p, b, r, 1);
     b.paciencia--;
     b.confianca = Math.max(0, b.confianca - 1);
-    return vezDoRival(p, b, r, rng);
+    b.conversaEm = b.t + AV.folego * PD.arena.SEG;
+    b.rival.ia.proximo = b.t; // irritado, ataca na hora
+    return r;
   }
   // Presente nunca irrita. O preferido do tipo vale por dois.
   function presentear(p, b, item) {
@@ -703,19 +636,6 @@
   // ---------- aliados ----------
   // O golpe mais avançado da espécie: Novato usa o próprio, Campeão a técnica, daí em diante o final.
   const golpeAliado = (id) => ataques(id).filter((a) => !a.falta).at(-1);
-  // Uma vez por luta e sem gastar a vez. O que o golpe cura ou protege vale para o pet.
-  function chamarAliado(p, b, rng = Math.random) {
-    if (!b.aliado || b.aliado.usado) return nao('Ele já ajudou nesta luta.');
-    b.aliado.usado = true;
-    const r = relato(), { id, nivel } = b.aliado;
-    const ele = { ...b.eu, id, poder: b.eu.poder * AV.forcaAliado[nivel - 1], carga: CARGA_MAX, fraco: 0 };
-    r.meu = atacar(ele, b.rival, golpeAliado(id), 0, 1);
-    b.eu.hp = ele.hp;
-    b.eu.escudo = ele.escudo;
-    enfurecer(b, r);
-    r.meio = foto(b);
-    return sim('', terminar(p, b, r, rng));
-  }
   function escolherAliado(p, id) {
     if (id && !p.aliados[id]) return nao('Ele ainda não é seu aliado.');
     p.aliado = id;
@@ -900,11 +820,11 @@
 
   Object.assign(PD, {
     posses, lembrar, anotarForma, tinta, corDe, chanceBebe, regiao, regioesVencidas, proximoRival, novaAventura, podeConversar, puxarConversa, responder, presentear, PRESENTEAVEIS,
-    golpeAliado, chamarAliado, escolherAliado, trocarOvo,
+    golpeAliado, escolherAliado, trocarOvo,
     VERSAO_SALVO, temPresente, pegarPresente, novasConquistas, jogoNovo, poderTotal,
     distribuir, completar, ganhar, atributosDeLuta, afeto, nivelAmizade, acariciar, buscarPista, temSegredo, requisitosVisiveis,
-    migrar, nomeDe, tempos, visitar, requisitos, rotaAtual, ataques, herancaDe, vantagemElemento, vantagemTipo, CARGA_MAX, comprar, usarItem, missoesDoDia, contar, prever,
+    migrar, nomeDe, tempos, visitar, requisitos, rotaAtual, ataques, herancaDe, vantagemElemento, vantagemTipo, comprar, usarItem, missoesDoDia, contar, prever,
     MAX, MAX_ENERGIA, novoPet, avancar, dormindo, noite, acordar, aquecer,
-    alimentar, limpar, medicar, podeLutar, treinar, novaBatalha, preparar, golpePreparado, golpear, defender, NEUTRO, renascer, vantagem,
+    alimentar, limpar, medicar, podeLutar, treinar, novaBatalha, atacar, queimar, forcaDoGolpe, concluir, NEUTRO, renascer, vantagem,
   });
 })((globalThis.PD ??= {}));

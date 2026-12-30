@@ -35,12 +35,12 @@
     sombra: { nome: 'Sombra', vence: 'luz', cor: '#b05cff', tecnica: 'Maldição', efeito: 'fraqueza', final: 'Eclipse' },
   };
   PD.EFEITOS = {
-    queima: 'O rival perde vida por 3 turnos.',
+    queima: 'O rival perde vida por 3 segundos.',
     drena: 'Recupera metade do dano em vida.',
-    paralisa: 'O rival perde a vez.',
+    paralisa: 'O rival fica parado por 1 segundo.',
     escudo: 'Corta pela metade o próximo golpe do rival.',
-    cura: 'Recupera um quinto da vida.',
-    fraqueza: 'O rival bate mais fraco por 2 turnos.',
+    cura: 'Recupera um décimo da vida.',
+    fraqueza: 'Os 2 próximos golpes do rival saem mais fracos.',
   };
   PD.TIPOS = {
     guardiao: { nome: 'Guardião', vence: 'glitch', presente: 'fruta' }, // "presente": o que mais agrada um rival do tipo
@@ -48,14 +48,18 @@
     fera: { nome: 'Fera', vence: 'guardiao', presente: 'banquete' },
   };
 
-  // Batalha por turnos: o rival anuncia o que vai fazer, você golpeia e depois se defende no tempo certo.
+  // Batalha em tempo real (arena.js). Tempos em segundos, distâncias em pontos da arena, que tem 240 de largura.
   PD.BATALHA = {
-    guarda: 0.35, // parte do dano que passa por quem está em guarda
-    contra: 0.5, // força a mais no golpe seguinte a uma guarda que segurou um ataque
-    guardaRival: 0.2, // chance de o rival preparar guarda
-    forcaRival: 1.5, defesa: 0.7, // força dos golpes do rival; parte do dano que a defesa no tempo certo tira
-    perfeita: 0.92, // precisão a partir da qual um golpe ou uma defesa rende 1 de carga
-    ritmo: 0.15, ritmoMax: 3, // força a mais por golpe diferente do anterior, somando até o máximo
+    dura: 90, // no fim do tempo vence quem tiver a maior parte da vida
+    passo: 70, // velocidade de quem tem a Agilidade equilibrada
+    esquiva: { recarga: 1.6, dura: 0.2, livre: 0.3, vel: 300 }, // "livre": tempo em que nada acerta
+    contra: 0.5, contraDura: 2.5, // força a mais no golpe seguinte a uma esquiva na hora certa, e por quanto tempo vale
+    paralisa: 1.1,
+    entreTiros: 1.3, // golpes que voam, o próprio e os herdados, esperam ao menos isto um do outro
+    dano: 0.3, queima: 0.03, cura: 0.1, // tamanho de todo dano; partes da vida que o fogo tira por segundo e que a cura devolve
+    forcaRival: 0.74, avisoRival: 1.7, // força dos golpes do rival; quanto ele demora a mais para preparar cada um
+    ia: [[1.5, 0.2, 0.2], [1.4, 0.27, 0.15], [1.35, 0.33, 0.12], [1.3, 0.38, 0.1], [1.25, 0.42, 0.08]], // do Novato à Fusão: pausa entre golpes, reflexo, erro de mira
+    furia: 0.75, // o chefe, com metade da vida, passa a esperar só esta parte entre os golpes
     perfil: 0.25, // quanto pesa ter treinado um atributo mais do que os outros. Treino por igual não muda nada.
   };
 
@@ -268,6 +272,7 @@
     ovoTrilha: 0.08, ovoRevanche: 0.25, raroRevanche: 0.05, raroExplorar: 0.15, // chances
     escuta: 0.5, // parte da vida a partir da qual o rival aceita conversar
     confianca: 3, paciencia: 2, nivelMax: 3,
+    folego: 3, // segundos de luta entre uma conversa e outra
     forcaAliado: [0.6, 0.8, 1], // parte do poder do pet com que o aliado bate, por nível
     facil: 0.5, // rival com menos que esta parte do seu poder não conta para evoluir
   };

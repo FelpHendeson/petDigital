@@ -250,7 +250,7 @@
   // ---------- barra de mira ----------
   let mira = null;
   function abrirMira(texto, botao, alvo, largura, periodo, aoBater) {
-    $('painel').hidden = $('ataques').hidden = $('gesto').hidden = $('reflexo').hidden = true; $('mira').hidden = false;
+    $('painel').hidden = $('reflexo').hidden = true; $('mira').hidden = false;
     $('mira-info').textContent = texto; $('bater').textContent = botao;
     Object.assign($('alvo').style, { left: `${(alvo - largura / 2) * 100}%`, width: `${largura * 100}%` });
     mira = { ini: performance.now(), periodo, alvo, largura, aoBater };
@@ -258,10 +258,14 @@
     $('bater').focus({ preventScroll: true });
   }
   function encerrarMira() {
-    gesto?.cancelar();
-    document.body.classList.remove('lutando');
-    gesto = null; mira = null; luta = null; treino = null; modo = 'casa';
-    $('painel').hidden = false; $('mira').hidden = $('ataques').hidden = $('gesto').hidden = $('reflexo').hidden = true;
+    if (arena) {
+      arena.comandos.encerrar(); arena = null;
+      document.body.classList.remove('lutando');
+      Object.assign($('cena'), { width: L, height: A });
+      $('luta').hidden = true;
+    }
+    mira = null; luta = null; treino = null; modo = 'casa';
+    $('painel').hidden = false; $('mira').hidden = $('reflexo').hidden = true;
   }
   const posicao = (t) => { const f = ((t - mira.ini) / mira.periodo) % 2; return f < 1 ? f : 2 - f; };
   $('bater').onclick = () => {
@@ -392,169 +396,109 @@
     if (!r.ok) { som('nao'); return recusou(r.msg); }
     $('janela').close();
     salvar();
-    modo = 'batalha'; luta = r.batalha;
-    const rival = PD.CRIATURAS[luta.rival.id], v = luta.rival.variante, cor = v === 'comum' || luta.chefe ? '' : ` da variante ${PD.VARIANTES[v].nome}`;
-    falar(luta.chefe ? `${rival.nome}, chefe da região, bloqueia o caminho!` : `${rival.nome} selvagem${cor} quer lutar!`, 9000);
-    comecarLuta();
+    const rival = PD.CRIATURAS[r.batalha.rival.id], v = r.batalha.rival.variante, cor = v === 'comum' || r.batalha.chefe ? '' : ` da variante ${PD.VARIANTES[v].nome}`;
+    comecarLuta(r.batalha, r.batalha.chefe ? `${rival.nome}, chefe da região, bloqueia o caminho!` : `${rival.nome} selvagem${cor} quer lutar!`);
   }
-  function comecarLuta() {
+
+  // A luta corre em passos fixos (arena.js), seja qual for a tela do celular. "folga" é a contagem antes de começar ou de voltar.
+  let arena = null; // { comandos, ultimo, resto, folga, fim }
+  const PASSO = 1000 / PD.arena.SEG;
+  const nomeRival = (b) => b.rival.nome || PD.CRIATURAS[b.rival.id].nome;
+  function comecarLuta(b, texto) {
+    modo = 'batalha'; luta = b; anim = null;
     document.body.classList.add('lutando');
-    escolherAtaque();
-    if (pet.opcoes.tutorial.includes('luta')) return;
-    pet.opcoes.tutorial.push('luta');
+    $('painel').hidden = true; $('luta').hidden = false;
+    Object.assign($('cena'), { width: PD.palco.L, height: PD.palco.A });
+    PD.palco.limpar();
+    arena = { comandos: PD.controles($('comandos'), b, () => modo === 'batalha' && !$('janela').open), ultimo: 0, resto: 0, folga: 1500, fim: 0 };
+    const botoes = [];
+    const extra = (titulo, onclick) => { const x = opcao(titulo, onclick); botoes.push(x); return x; };
+    arena.pausa = extra('Pausa', () => pausarLuta());
+    if (b.onde && !b.chefe) arena.conversa = extra('Conversar', () => conversar());
+    if (b.aliado) arena.aliado = extra(`Chamar ${PD.CRIATURAS[b.aliado.id].nome}`, () => { if (PD.arena.ajudar(b)) { vibrar(40); arena.aliado.disabled = true; } });
+    $('luta-extra').replaceChildren(...botoes);
+    $('luta-info').textContent = texto;
+    pintarLuta();
+    if (pet.opcoes.tutorial.includes('arena')) return;
+    pet.opcoes.tutorial.push('arena');
     salvar(false);
     abrir('Como lutar', [
-      p('O rival avisa o que vai fazer. Contra um golpe forte, a Guarda segura boa parte do dano e deixa o seu próximo golpe mais forte.'),
-      p('Se ele ficar em guarda, os seus golpes perdem força. A técnica do elemento passa direto.'),
-      p('Cada golpe tem um jeito de fazer. Variar rende ritmo, que aumenta o dano, e repetir zera.'),
-      p('Na vez dele, toque em Defender no instante em que o golpe chegar.'), fechar('Vamos lá')]);
+      p('A luta é em tempo real. Ponha o polegar no círculo da esquerda e arraste para andar.'),
+      p('Toque num golpe para mirar sozinho no rival. Para escolher a direção, segure o golpe, arraste e solte. Depois de usar, cada um leva um tempo para voltar.'),
+      p('O que aparece em vermelho no chão é onde ele vai acertar: saia de lá, ou toque em Esquiva. Esquivar na hora exata deixa o seu próximo golpe mais forte.'), fechar('Vamos lá')]);
   }
-  const sinal = (v) => (v > 1 ? 'vantagem' : v < 1 ? 'desvantagem' : 'neutro');
-  // Botão de duas linhas usado durante a luta.
-  function jogada(titulo, texto, onclick, disabled = false) {
-    const b = opcao('', () => { som('toque'); onclick(); }, { disabled });
-    b.append(el('b', {}, titulo), ...(texto ? [el('small', {}, ...[texto].flat())] : []));
-    return b;
+  function pintarLuta() {
+    arena.comandos.pintar();
+    if (!arena.conversa) return;
+    const pode = PD.podeConversar(pet, luta);
+    arena.conversa.disabled = !pode.ok || !!luta.fim;
+    arena.conversa.classList.toggle('pede', pode.ok);
   }
-  // Some sem sair do lugar, para a tela não pular durante a animação.
-  const esconderJogadas = () => { $('ataques').style.visibility = 'hidden'; };
-  function mostrarJogadas(info, lista, extra) {
-    $('ataques').style.visibility = '';
-    $('painel').hidden = $('mira').hidden = $('gesto').hidden = true; $('ataques').hidden = false;
-    $('ataques-info').replaceChildren(...[info].flat());
-    $('ataques-lista').replaceChildren(...lista);
-    $('ataques').classList.toggle('muitos', lista.length > 4);
-    $('ataques-extra').replaceChildren(...extra);
+  const AVISOS = {
+    dano(a) {
+      som(a.golpe === 'final' ? 'final' : a.quem === 'eu' ? 'golpe' : 'acerto');
+      if (a.quem === 'eu') vibrar(a.golpe === 'final' ? 120 : a.golpe === 'queima' ? 15 : 45);
+    },
+    desviou(a) { if (a.quem === 'eu') { som('perfeito'); vibrar(20); } },
+    esquiva(a) { if (a.quem === 'eu') som('esquiva'); },
+    solta(a) { if (a.golpe !== 'rapido') som('tiro'); },
+    prepara() {},
+    furia() { som('final'); vibrar(80); $('luta-info').textContent = 'O chefe se enfureceu! Os golpes vêm mais depressa.'; },
+  };
+  function andarLuta(t) {
+    const b = luta, dt = arena.ultimo ? t - arena.ultimo : 0;
+    arena.ultimo = t;
+    if ($('janela').open) { arena.folga = Math.max(arena.folga, 700); arena.comandos.largar(); return; } // conversa, pausa ou tutorial
+    if (dt > 400) return pausarLuta(); // o app saiu da tela
+    if (arena.fim) { if (t >= arena.fim) return acabou(b); }
+    else if (arena.folga > 0) arena.folga -= dt;
+    else {
+      for (arena.resto = Math.min(arena.resto + dt, PASSO * 8); arena.resto >= PASSO && !b.fim; arena.resto -= PASSO) PD.arena.passo(b, arena.comandos.comando());
+      if (b.fim) { arena.fim = t + 1500; arena.pausa.disabled = true; }
+      pintarLuta();
+    }
+    for (const a of b.avisos.splice(0)) { PD.palco.avisar(b, a); AVISOS[a.tipo](a); }
   }
+  function cenaBatalha(t) {
+    andarLuta(t);
+    if (!luta) return;
+    const h = new Date().getHours(), n = PD.noite(Date.now()), onde = luta.onde ? PD.REGIOES[luta.onde].cenario : luta.torneio ? 'templo' : pet.cenario;
+    const cartaz = arena.fim ? (luta.tempo ? 'Tempo!' : luta.fim === 'vitoria' ? 'Vitória!' : 'Fim!') : arena.folga > 0 ? (arena.folga > 500 ? 'Prontos?' : 'Já!') : '';
+    PD.palco.desenhar(ctx, luta, t, { cores: CORES[onde][n ? 2 : h >= 17 ? 1 : 0], calmo, mirando: arena.comandos.mirando(), nomes: { eu: nome(), rival: nomeRival(luta) }, cartaz });
+  }
+  function pausarLuta() {
+    if (!luta || luta.fim || $('janela').open) return;
+    arena.comandos.largar();
+    abrir('Pausa', [p('A luta espera por você.'), fechar('Continuar')]);
+  }
+
+  // A conversa para a luta. Só quem está com metade da vida escuta.
   const confianca = () => `Confiança: ${luta.confianca} de ${PD.AVENTURA.confianca}`;
-  const FORCAS = ['leve', 'médio', 'forte', 'muito forte'];
-  function anuncio(b) {
-    const g = PD.golpePreparado(b), quem = b.rival.nome || PD.CRIATURAS[b.rival.id].nome;
-    return el('b', { className: g?.custo > 1 ? 'perigo' : '' }, g ? `${quem} prepara ${g.nome} (${FORCAS[g.custo]}).` : `${quem} vai ficar em guarda.`);
-  }
-  function escolherAtaque() {
-    const { eu, rival, aliado } = luta, extra = [jogada('Guarda', 'Segura o golpe e rende 1 de carga.', () => usarGolpe({ id: 'guarda', nome: 'Guarda' }, 1))];
-    if (luta.onde && !luta.chefe) {
-      const pode = PD.podeConversar(pet, luta);
-      extra.push(jogada('Conversar', pode.ok ? `${confianca()}.` : pode.msg, conversar, !pode.ok));
-    }
-    if (aliado) extra.push(jogada(`Chamar ${PD.CRIATURAS[aliado.id].nome}`, aliado.usado ? 'Já ajudou nesta luta.' : 'Não gasta a sua vez.', chamar, aliado.usado));
-    const partes = [`Elemento: ${sinal(PD.vantagemElemento(eu.id, rival.id))}`, `tipo: ${sinal(PD.vantagemTipo(eu.id, rival.id))}`];
-    if (luta.ritmo) partes.push(`ritmo +${Math.round(luta.ritmo * PD.BATALHA.ritmo * 100)}%`);
-    if (luta.contra) partes.push(`contra-ataque +${PD.BATALHA.contra * 100}%`);
-    mostrarJogadas([anuncio(luta), `${partes.join(', ')}.`],
-      PD.ataques(eu.id, eu.herdados).map((a) => jogada(a.nome, a.falta ? `Aprende como ${a.falta}` : [a.custo ? `Gasta ${a.custo}. ` : 'Grátis. ', el('span', {}, a.desc)], () => mirarAtaque(a), !!a.falta || a.custo > eu.carga)), extra);
-  }
-
-  // Mostra o turno por partes: primeiro o nosso golpe, depois o do rival.
-  const foto = (b) => ({ eu: b.eu.hp, rival: b.rival.hp });
-  function nossoGolpe(b, r, antes, titulo, depois, { aliado, de, golpe } = {}) {
-    if (aliado) esconderJogadas();
-    salvar();
-    const fogo = r.queimaRival ? [`O fogo tirou mais ${r.queimaRival}.`] : [], furia = r.furia ? ['O chefe se enfureceu!'] : [];
-    if (!r.meu) {
-      som('defesa');
-      falar([`${nome()} ficou em guarda.`, ...fogo, ...furia].join(' '), 9000);
-      anim = { tipo: 'guarda', antes, depois: r.meio, ini: performance.now(), dur: 600, fim: depois };
-      return;
-    }
-    som(golpe === 'final' ? 'final' : 'golpe');
-    falar([`${titulo}: ${r.meu.dano} de dano!`, ...(r.contra ? ['Contra-ataque!'] : []), ...(r.bloqueio ? ['Ele estava em guarda.'] : []), ...r.meu.notas, ...fogo, ...furia].join(' '), 9000);
-    anim = { tipo: 'tiro', quem: 'eu', golpe, dano: r.meu.dano, aliado, de, antes, depois: r.meio, ini: performance.now(), dur: golpe === 'final' ? 1500 : 1100, fim: depois };
-  }
-  function vezDele(b, r) {
-    if (b.fim) return acabou(b, r);
-    if (r.espera) return defender(b, r);
-    const quem = PD.CRIATURAS[b.rival.id].nome;
-    if (r.presoRival) falar(`${quem} está paralisado e perdeu a vez.`, 9000);
-    else if (r.guardaRival) falar(`${quem} ficou em guarda e juntou carga.`, 9000);
-    escolherAtaque();
-  }
-
-  // O golpe do rival vem voando, e a defesa vale pela distância entre o toque e a chegada.
-  const DEFESA = { voo: 620, folga: 40, janela: 260 };
-  function defender(b, r) {
-    const golpe = PD.golpePreparado(b), agil = b.eu.perfil.agilidade / b.rival.perfil.agilidade;
-    $('painel').hidden = $('ataques').hidden = $('mira').hidden = true; $('gesto').hidden = false;
-    $('gesto-info').textContent = 'Toque no instante em que o golpe chegar!';
-    const botao = opcao('Defender!', null, { className: 'grande bater' });
-    botao.onclick = null;
-    botao.onpointerdown = (e) => { e.preventDefault(); bloquear(); };
-    botao.onkeydown = (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) bloquear(); };
-    $('gesto-area').replaceChildren(botao);
-    botao.focus({ preventScroll: true });
-    falar(`${r.certa === false ? 'Ele não gostou da resposta! ' : ''}Lá vem ${golpe.nome}!`, 9000);
-    const espera = 450 + Math.random() * 900; // sem hora certa, para não virar decoreba
-    const lance = anim = { tipo: 'defesa', golpe: golpe.id, de: golpe.de, ini: performance.now(), espera, voo: DEFESA.voo, dur: espera + DEFESA.voo + 160, toque: null,
-      fim() {
-        const erro = lance.toque === null ? Infinity : Math.abs(lance.toque - espera - DEFESA.voo);
-        levarGolpe(b, r, Math.max(0, 1 - Math.max(0, erro - DEFESA.folga * agil) / (DEFESA.janela * agil)), golpe);
-      } };
-  }
-  function bloquear() {
-    if (anim?.tipo !== 'defesa' || anim.toque !== null) return;
-    anim.toque = performance.now() - anim.ini;
-    som('defesa');
-    for (const b of $('gesto-area').querySelectorAll('button')) b.disabled = true;
-  }
-  function levarGolpe(b, r, precisao, golpe) {
-    const antes = foto(b);
-    PD.defender(pet, b, precisao, b.rng);
-    const como = r.perfeita ? 'Defesa perfeita! +1 de carga.' : r.defesa >= 0.5 ? 'Boa defesa!' : r.defesa > 0 ? 'Defendeu fora do tempo.' : 'Pegou em cheio!';
-    som(r.perfeita ? 'perfeito' : golpe.id === 'final' ? 'final' : 'golpe');
-    vibrar(r.perfeita ? 20 : r.defesa >= 0.5 ? 40 : 90);
-    for (const x of $('gesto-area').querySelectorAll('button')) x.disabled = true;
-    falar([como, `${golpe.nome}: levou ${r.dele.dano} de dano.`, ...r.dele.notas, ...(r.queimaEu ? [`O fogo tirou mais ${r.queimaEu}.`] : [])].join(' '), 9000);
-    anim = { tipo: 'impacto', dano: r.dele.dano, defesa: r.defesa, antes, depois: foto(b), ini: performance.now(), dur: 1000, fim: () => (b.fim ? acabou(b, r) : escolherAtaque()) };
-  }
-
-  let gesto = null;
-  function usarGolpe(ataque, precisao) {
-    if (ataque.id === 'guarda') esconderJogadas();
-    const b = luta, antes = foto(b), r = PD.golpear(pet, b, ataque.id, precisao, b.rng);
-    nossoGolpe(b, r, antes, ataque.nome, () => vezDele(b, r), { de: ataque.de, golpe: ataque.id });
-  }
-  function mirarAtaque(ataque) {
-    // Alvos estreitos perdoam menos: o erro é medido em relação ao tamanho do alvo.
-    if (ataque.gesto === 'mira') return abrirMira('Quanto mais perto do centro, mais forte.', ataque.nome, 0.5, ataque.alvo, ataque.ritmo, (erro, largura) => usarGolpe(ataque, 1 - (erro * 2 * 0.16) / largura));
-    $('painel').hidden = $('ataques').hidden = $('mira').hidden = true; $('gesto').hidden = false;
-    const fim = (precisao) => { gesto = null; usarGolpe(ataque, precisao); };
-    gesto = PD.gesto(ataque.gesto, $('gesto-area'), fim, { toque: () => { som('toque'); vibrar(15); }, cor: PD.ELEMENTOS[PD.CRIATURAS[luta.eu.id].elemento].cor });
-    $('gesto-info').textContent = `${ataque.nome}: ${gesto.info}`;
-  }
-  function chamar() {
-    const b = luta, antes = foto(b), { id } = b.aliado, r = PD.chamarAliado(pet, b);
-    if (!r.ok) return falar(r.msg);
-    nossoGolpe(b, r, antes, `${PD.CRIATURAS[id].nome} usa ${PD.golpeAliado(id).nome}`, () => (b.fim ? acabou(b, r) : escolherAtaque()), { aliado: id });
-  }
-
   function conversar() {
     const r = PD.puxarConversa(pet, luta);
-    if (!r.ok) return falar(r.msg);
-    falar(`“${r.msg}”`, 9000);
+    if (!r.ok) return;
     const presentes = PD.PRESENTEAVEIS.reduce((n, id) => n + (pet.mochila[id] ?? 0), 0);
-    mostrarJogadas(`${confianca()}. O que responder?`,
-      Object.entries(PD.RESPOSTAS).map(([id, texto]) => jogada(texto, '', () => reagir(PD.responder(pet, luta, id), 'Ele gostou da resposta!'))),
-      [jogada('Dar presente', presentes ? 'Fruta, bola ou banquete.' : 'Compre fruta, bola ou banquete na Loja.', escolherPresente, !presentes), jogada('Voltar', 'Continuar a luta.', escolherAtaque)]);
+    abrir(`${nomeRival(luta)} diz:`, [el('p', { className: 'dito' }, `“${r.msg}”`), p(`${confianca()}. O que responder?`),
+      ...Object.entries(PD.RESPOSTAS).map(([id, texto]) => opcao(texto, () => reagir(PD.responder(pet, luta, id), 'Ele gostou da resposta!'))),
+      el('div', { className: 'linha' }, opcao(presentes ? 'Dar presente' : 'Sem presentes', escolherPresente, { disabled: !presentes }), opcao('Voltar', () => $('janela').close()))]);
   }
   function escolherPresente() {
-    mostrarJogadas(`${confianca()}. O preferido vale por dois.`,
-      PD.PRESENTEAVEIS.map((id) => jogada(PD.ITENS[id].nome, `Você tem ${pet.mochila[id] ?? 0}.`, () => {
+    abrir('Dar presente', [p(`${confianca()}. O preferido vale por dois.`),
+      ...PD.PRESENTEAVEIS.map((id) => opcao(`${PD.ITENS[id].nome} (${pet.mochila[id] ?? 0})`, () => {
         const r = PD.presentear(pet, luta, id);
         reagir(r, r.adorou ? 'Era o presente preferido dele!' : 'Ele aceitou o presente.');
-      }, !pet.mochila[id])), [jogada('Voltar', 'Continuar a conversa.', conversar)]);
+      }, { disabled: !pet.mochila[id] })), opcao('Voltar', conversar)]);
   }
   function reagir(r, texto) {
-    const b = luta;
+    $('janela').close();
     salvar();
-    if (r.certa === false) return vezDele(b, r);
-    esconderJogadas();
-    som('feliz'); vibrar(40);
-    falar(`${texto} ${confianca()}.`, 9000);
-    anim = { tipo: 'amigo', ini: performance.now(), dur: 1200, fim: () => (b.fim ? acabou(b, r) : escolherAtaque()) };
+    const errou = r.certa === false;
+    som(errou ? 'nao' : 'feliz'); vibrar(40);
+    $('luta-info').textContent = errou ? 'Ele não gostou da resposta e vai atacar!' : `${texto} ${confianca()}.`;
+    if (luta.fim) acabou(luta, r); else pintarLuta();
   }
 
-  function acabou(b, r) {
+  function acabou(b, r = PD.concluir(pet, b)) {
     encerrarMira();
     if (b.online) return conferirLuta(b);
     const venceu = b.fim === 'vitoria', amigo = b.fim === 'aliado', rival = PD.CRIATURAS[b.rival.id].nome;
@@ -843,7 +787,7 @@
       b.setAttribute('aria-pressed', vai);
       return el('li', {}, retrato(id, true), el('div', {}, el('b', {}, c.nome), el('small', {}, `Nível ${nivel}, ${PD.ELEMENTOS[c.elemento].nome}. ${g.nome}: ${g.efeito ? PD.EFEITOS[g.efeito] : g.desc}`)), b);
     });
-    abrir('Aliados', [p(typeof recado === 'string' ? recado : itens.length ? 'Um deles vai junto e ataca uma vez por luta, sem gastar a sua vez.' : 'Ninguém ainda. Na Aventura, baixe a vida de um rival pela metade e converse com ele.'),
+    abrir('Aliados', [p(typeof recado === 'string' ? recado : itens.length ? 'Um deles vai junto e ataca uma vez por luta, sem errar, quando você chama.' : 'Ninguém ainda. Na Aventura, baixe a vida de um rival pela metade e converse com ele.'),
       el('ul', { className: 'lista' }, ...itens),
       ...(itens.length ? [p(`Recrutar a mesma espécie de novo sobe o nível, até ${A5.nivelMax}. O golpe usa ${A5.forcaAliado.map((f) => `${f * 100}%`).join(', ')} do poder do seu pet.`)] : []),
       opcao('Voltar ao mapa', () => abrirAventura()), fechar('Fechar')], 'aliados');
@@ -1050,29 +994,29 @@
         `Também sobe com carne na hora da fome (+${AM.comida}), limpeza (+${AM.limpar}), remédio (+${AM.remedio}), vitória (+${AM.vitoria}), treino perfeito (+${AM.treinoPerfeito}) e bola (+${AM.bola}).`,
         `Cada descuido tira ${AM.descuido}, e acordá-lo tira ${AM.acordar}.`),
       topico('Batalha e ataques',
-        ...PD.ataques('solarion').map((a) => `${['Investida', 'Golpe próprio', 'Técnica do elemento', 'Golpe final'][['rapido', 'especial', 'tecnica', 'final'].indexOf(a.id)]}: ${a.custo ? `gasta ${a.custo} de carga` : 'grátis, rende 1 de carga'}${{ tecnica: ', a partir de Campeão', final: ', a partir de Supremo' }[a.id] ?? ''}. ${a.id === 'tecnica' ? 'Cada elemento tem um efeito.' : a.id === 'rapido' ? 'Não usa o elemento.' : a.desc}`),
-        `O rival mostra antes o que vai fazer. Em guarda, só ${BT.guarda * 100}% do dano passa, menos o da técnica, que atravessa.`,
-        `A sua Guarda também deixa passar só ${BT.guarda * 100}%, rende 1 de carga e, se segurar um golpe, o seu próximo ataque sai ${BT.contra * 100}% mais forte.`,
-        `Ritmo: cada golpe diferente do anterior soma ${Math.round(BT.ritmo * 100)}% de força, até ${Math.round(BT.ritmo * BT.ritmoMax * 100)}%. Repetir zera. Guarda não conta.`,
-        `Na vez dele, toque quando o golpe chegar: a defesa tira até ${BT.defesa * 100}% do dano.`,
-        'Golpe ou defesa quase perfeitos rendem 1 de carga extra.',
-        'O atributo mais treinado aparece na luta: Força nos golpes comuns, Mente na técnica e no golpe final, Defesa no dano que ele leva e Agilidade no tempo para se defender.',
+        `A luta é em tempo real e dura até ${BT.dura} segundos. Se o tempo acabar, vence quem tiver a maior parte da vida.`,
+        'Arraste o círculo para andar. Tocar num golpe mira no rival; segurar, arrastar e soltar escolhe a direção.',
+        ...PD.ataques('solarion').map((a, i) => `${['Investida', 'Golpe próprio', 'Técnica do elemento', 'Golpe final'][i]}${['', '', ', a partir de Campeão', ', a partir de Supremo'][i]}: ${['avança e bate de perto, sem elemento', 'voa reto', 'marca o chão e estoura logo depois, com um efeito do elemento', 'demora a sair, prende no lugar e atravessa a arena'][i]}. Volta em ${String(a.recarga).replace('.', ',')} s.`),
+        'O vermelho no chão mostra onde o rival vai acertar.',
+        `Esquiva: por um instante nada acerta, e volta em ${String(BT.esquiva.recarga).replace('.', ',')} s. Se um golpe passar por você nessa hora, o seu próximo sai ${BT.contra * 100}% mais forte.`,
+        'O atributo mais treinado aparece na luta: Força nos golpes comuns, Mente na técnica e no golpe final, Defesa no dano que ele leva e Agilidade no passo e na esquiva.',
         ...Object.values(PD.ELEMENTOS).filter((e) => e.tecnica).map((e) => `${e.nome}, ${e.tecnica}: ${PD.EFEITOS[e.efeito]}`)),
       topico('Aventura',
         `São ${Object.keys(PD.REGIOES).length} regiões. Em cada uma, vença os rivais da trilha e depois o chefe para abrir a próxima. Perder não faz voltar atrás.`,
         'O avanço, os aliados e os ovos são seus: continuam quando o pet dá lugar a outro.',
         ...Object.values(PD.REGIOES).map((r) => `${r.nome}: rivais de poder ${r.poder[0]} a ${r.poder[1]}, chefe de poder ${r.chefe.poder}.`),
-        `O chefe tem ${Math.round((AV.vidaChefe - 1) * 100)}% mais vida e, ao cair para metade dela, enche a carga uma vez.`,
+        `O chefe tem ${Math.round((AV.vidaChefe - 1) * 100)}% mais vida e, ao cair para metade dela, se enfurece e ataca mais depressa.`,
         `Rival com menos de ${AV.facil * 100}% do seu poder não conta como vitória para evoluir.`,
         'Região vencida pode ser explorada à vontade, e só assim aparecem os moradores raros.',
         'A Luta livre é contra um selvagem do mesmo estágio do seu pet.'),
       topico('Recrutar e aliados',
         `Na Aventura, um rival com ${AV.escuta * 100}% da vida ou menos aceita conversa. Chefes não. Com ${AV.confianca} de confiança ele vira aliado.`,
         'O que ele diz mostra o humor: vaidoso quer elogio, assustado quer calma, entediado quer brincar, valentão quer desafio.',
-        `Resposta certa rende 1 de confiança e ele não ataca. Errada tira 1 e ele ataca. No ${AV.paciencia}º erro ele encerra a conversa.`,
+        `A luta para enquanto vocês conversam. Resposta certa rende 1 de confiança. Errada tira 1 e ele ataca na hora. No ${AV.paciencia}º erro ele encerra a conversa.`,
+        `Entre uma conversa e outra passam ${AV.folego} segundos de luta: esquive sem bater para não derrubá-lo.`,
         `Presente rende 1, e o preferido rende 2: ${Object.values(PD.TIPOS).map((t) => `${t.nome} prefere ${PD.ITENS[t.presente].nome.toLowerCase()}`).join(', ')}.`,
         'Recrutar abre caminho na trilha como uma vitória, mas não rende moedas nem conta para evoluir.',
-        `Um aliado por vez vai junto e ataca uma vez por luta, sem gastar a sua vez. Bate com ${AV.forcaAliado.map((f) => `${f * 100}%`).join(', ')} do poder do seu pet, nos níveis 1, 2 e 3.`),
+        `Um aliado por vez vai junto e ataca uma vez por luta, sem errar, quando você chama. Bate com ${AV.forcaAliado.map((f) => `${f * 100}%`).join(', ')} do poder do seu pet, nos níveis 1, 2 e 3.`),
       topico('Equipe',
         `Um pet fica com você e até ${EQ.vagas} ficam guardados. Troque quando quiser, na Equipe.`,
         'Para o guardado o tempo não passa: não sente fome, não adoece, não evolui e não vai embora. Só a energia volta.',
@@ -1098,8 +1042,8 @@
         `Adicione amigos pelo código de cada um. Cabem ${PD.ONLINE.amigos}.`,
         'Você luta com o pet do seu amigo como ele está na nuvem, então os dois não precisam jogar na mesma hora. O pet dele não perde nada.',
         `Vencer rende ${PD.ONLINE.premioAmigo} moedas e 1 vitória no ranking, só na primeira vez do dia contra cada amigo. Perder custa ânimo, mas nunca adoece.`,
-        `Aliados e amuletos ficam de fora. Se ninguém vencer em ${PD.ONLINE.turnos} turnos, quem desafiou perde.`,
-        `O servidor refaz cada luta para conferir. Quem fecha o jogo no meio perde.`),
+        `Aliados e amuletos ficam de fora. O jogo comanda o pet do seu amigo.`,
+        `O servidor refaz as contas de cada luta para conferir. Quem fecha o jogo no meio perde.`),
       topico('Torneio semanal',
         `Vai de segunda a domingo, com ${PD.TORNEIO.lutasDia} lutas por dia. Vitória vale ${PD.TORNEIO.vitoria} pontos e derrota ${PD.TORNEIO.derrota}.`,
         'O rival é o pet de outro jogador, do mesmo estágio e com poder parecido. Se não houver, vem um selvagem, mais forte a cada vitória da semana.',
@@ -1515,12 +1459,9 @@
     } else r = { ok: false, msg: ERROS[erro] };
     if (!r.ok) { som('nao'); return voltar(r.msg); }
     $('janela').close();
-    anim = null;
-    modo = 'batalha'; luta = PD.batalhaOnline(pet, r);
+    const b = PD.batalhaOnline(pet, r);
     salvar();
-    const rival = r.rival.nome || PD.CRIATURAS[r.rival.id].nome;
-    falar(r.quem ? `${rival}, de ${r.quem}, aceita o desafio!` : `Um ${rival} selvagem entrou no torneio!`, 9000);
-    comecarLuta();
+    comecarLuta(b, r.quem ? `${nomeRival(b)}, de ${r.quem}, aceita o desafio!` : `Um ${nomeRival(b)} selvagem entrou no torneio!`);
   }
   async function conferirLuta(b) {
     esperar('Conferindo o resultado...');
@@ -1608,7 +1549,7 @@
     bebe: () => [`Cuide de ${nome()}`, [p('Carne enche a fome e doce melhora o ânimo. Limpe a sujeira quando ela juntar. Barra vazia por muito tempo conta como descuido e muda a evolução.'),
       p('Como bebê ele tem fome depressa, mas em 10 minutos já evolui. O que ele mais comer ajuda a escolher a próxima forma. Faça carinho tocando nele: a amizade abre evoluções.'), p('Todo dia tem um presente e três missões em Missões. O botão "?" explica o resto.'), fechar('Entendi')]],
     novato: () => ['Hora de treinar e lutar', [p('Agora ele pode treinar um dos quatro atributos e batalhar, para ganhar moedas. Cada um gasta 1 de energia, que volta com o tempo.'),
-      p('Na batalha, golpes gastam carga e o elemento faz diferença. Em Evoluções você vê o que falta para cada próxima forma. As lutas ficam em Aventura.'), fechar('Entendi')]],
+      p('A batalha é em tempo real: ande, golpeie e se esquive. Em Evoluções você vê o que falta para cada próxima forma. As lutas ficam em Aventura.'), fechar('Entendi')]],
   };
   function mostrarTutorial() {
     const { estagio } = PD.CRIATURAS[pet.id], passo = TUTORIAL[estagio] ? estagio : 'novato', vistos = pet.opcoes.tutorial;
@@ -1770,100 +1711,11 @@
       ret(a + 3, b, 4, 3, '#603726'); ret(a + 1, b + 3, 8, 3, '#7a4a2a'); ret(a, b + 6, 10, 3, '#603726');
     }
   }
-  function vida(quem, a, hp) {
-    ret(a, 8, 62, 8, '#1d1633');
-    ret(a + 1, 9, Math.round(60 * hp / quem.max), 6, hp / quem.max > 0.3 ? '#6fc142' : '#e02c62');
-  }
-
   function desenharCoracao(cx, cy) {
     for (const [i, l] of ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'].entries()) [...l].forEach((ch, j) => ch === 'x' && ret(cx + j, cy + i, 1, 1, '#e02c62'));
   }
 
-  // ---------- cena da batalha ----------
-  const ESCUDO = ['.kkkkkkkkk.', 'kcccccwwcck', 'kcccccwwcck', 'kcccccccbbk', 'kcccccccbbk', '.kccccccbk.', '.kcccccbbk.', '..kcccbbk..', '...kcbbk...', '....kkk....'];
-  const ESPADA = ['.......kkkk', '......kwwsk', '.....kwwsk.', '....kwwsk..', 'kk.kwwsk...', 'kykwwsk....', '.kyysk.....', '.knyyk.....', 'knkkkkk....', 'kk.........'];
-  const carimbo = (linhas, a, b, n = 1) => linhas.forEach((l, y) => [...l].forEach((ch, i) => COR[ch] && ret(a + i * n, b + y * n, n, n, COR[ch])));
-  function escrever(texto, cx, cy, cor) {
-    ctx.save();
-    ctx.font = '20px Jersey, monospace'; ctx.textAlign = 'center'; ctx.lineJoin = 'round';
-    ctx.lineWidth = 4; ctx.strokeStyle = '#1d1633'; ctx.fillStyle = cor;
-    ctx.strokeText(texto, Math.round(cx), Math.round(cy)); ctx.fillText(texto, Math.round(cx), Math.round(cy));
-    ctx.restore();
-  }
-  const bola = (a, b, n, cor) => { ret(a - n, b - n + 2, n * 2, n * 2 - 4, cor); ret(a - n + 2, b - n, n * 2 - 4, n * 2, cor); if (n > 3) ret(a - n / 2, b - n / 2, n, n, '#fff'); };
-  // O golpe no ar: f vai de 0 (saiu) a 1 (chegou). Cada tipo tem o próprio desenho.
-  function projetil(golpe, f, de, para, cor, t) {
-    const a = de + (para - de) * f, y = 86;
-    if (golpe === 'final') { // jorro contínuo, que engrossa
-      const n = 6 + Math.round(f * 8) + Math.floor(t / 60) % 2 * 2, [x0, x1] = a < de ? [a, de] : [de, a];
-      ret(x0, y - n, x1 - x0, n * 2, cor); ret(x0, y - n / 2, x1 - x0, n, '#fff'); bola(a, y, n + 4, cor);
-    } else if (golpe === 'tecnica') for (let i = 0; i < 4; i++) bola(a + Math.cos(t / 90 + i * 1.57) * 9, y + Math.sin(t / 90 + i * 1.57) * 11, 4, cor);
-    else { bola(a, y, 7, cor); for (let i = 1; i < 4; i++) bola(a + Math.sign(de - para) * i * 8, y + (i % 2 ? 2 : -2), 5 - i, cor); }
-  }
-  const estouro = (cx, cy, f, cor) => { for (let i = 0; i < 8; i++) { const d = 6 + f * 24, g = i * 0.785; ret(cx + Math.cos(g) * d, cy + Math.sin(g) * d, 4 - f * 2, 4 - f * 2, i % 2 ? '#fff' : cor); } };
-
-  function cenaBatalha(t) {
-    const pulo = Math.floor(t / 400) % 2, f = anim ? Math.min(1, (t - anim.ini) / anim.dur) : 0, EU = 127, RIVAL = 33;
-    const corDo = (id) => PD.ELEMENTOS[PD.CRIATURAS[id].elemento].cor, corDoGolpe = (quem, golpe, de) => (golpe === 'rapido' ? '#ffffff' : corDo(de ?? quem));
-    let hp = { eu: luta.eu.hp, rival: luta.rival.hp }, dEu = 0, dRival = 0, poseEu = 'normal', poseRival = 'normal', guardaEu = luta.guarda, depois = null, abalo = 0;
-    const guardaRival = luta.rival.prepara === 'guarda' && !luta.rival.preso, treme = Math.floor(t / 50) % 2 ? 3 : -3;
-    if (anim?.tipo === 'tiro') { // o nosso golpe, ou o do aliado
-      const cor = corDoGolpe(anim.aliado ?? luta.eu.id, anim.golpe, anim.de), bateu = f >= 0.5;
-      hp = bateu ? anim.depois : anim.antes; // a barra só muda quando o golpe chega
-      poseEu = 'aberta';
-      if (anim.golpe === 'rapido') dEu = -Math.sin(Math.min(1, f / 0.8) * Math.PI) * 46; // investida: vai com o corpo
-      if (bateu && f < 0.85) { dRival = treme; if (anim.golpe === 'final' && !calmo) abalo = treme; }
-      depois = () => {
-        if (!bateu && anim.golpe !== 'rapido') projetil(anim.golpe, f / 0.5, EU - 20, RIVAL + 6, cor, t);
-        if (bateu) { if (f < 0.75) estouro(RIVAL, 84, (f - 0.5) * 4, cor); escrever(`-${anim.dano}`, RIVAL, 66 - (f - 0.5) * 24, '#ffe14a'); }
-      };
-    } else if (anim?.tipo === 'guarda') { hp = anim.depois; guardaEu = true; }
-    else if (anim?.tipo === 'defesa') {
-      const ms = t - anim.ini, v = (ms - anim.espera) / anim.voo, cor = corDoGolpe(luta.rival.id, anim.golpe, anim.de);
-      if (v < 0) dRival = calmo ? 0 : (Math.floor(t / 45) % 2) * 2 - 4; // toma impulso
-      else { poseRival = 'aberta'; if (anim.golpe === 'rapido') dRival = Math.min(1, v) * 62; }
-      if (anim.toque !== null) guardaEu = true;
-      depois = () => {
-        if (v >= 0 && v <= 1 && anim.golpe !== 'rapido') projetil(anim.golpe, v, RIVAL + 20, EU - 18, cor, t);
-        if (v >= 0 && v <= 1 && anim.toque === null) { // o anel fecha no instante certo
-          const n = 15 + (1 - v) * 30, cor2 = v > 0.85 ? '#8ee04a' : '#ffffff';
-          for (let i = 0; i < 28; i++) ret(EU + Math.cos(i * 0.2244) * n - 1, 88 + Math.sin(i * 0.2244) * n - 1, v > 0.85 ? 4 : 3, v > 0.85 ? 4 : 3, cor2);
-        }
-      };
-    } else if (anim?.tipo === 'impacto') {
-      hp = anim.depois;
-      if (anim.defesa >= 0.5) guardaEu = f < 0.5; else if (f < 0.6) { dEu = treme; if (!calmo) abalo = treme / 3; }
-      depois = () => {
-        if (f < 0.4) estouro(EU, 84, f * 2.5, anim.defesa >= 0.5 ? '#5fc9ea' : '#e02c62');
-        escrever(`-${anim.dano}`, EU, 66 - f * 12, anim.defesa >= PD.BATALHA.perfeita ? '#8ee04a' : anim.defesa >= 0.5 ? '#5fc9ea' : '#ff6f91');
-      };
-    }
-    const hpEu = hp.eu, hpRival = hp.rival;
-    vida(luta.rival, 8, hpRival); vida(luta.eu, 90, hpEu);
-    for (const [quem, a] of [[luta.rival, 8], [luta.eu, 90]]) {
-      for (let i = 0; i < PD.CARGA_MAX; i++) { ret(a + i * 8, 18, 7, 5, '#1d1633'); if (i < quem.carga) ret(a + 1 + i * 8, 19, 5, 3, '#ffc72e'); }
-      [[quem.queima, '#ff8a2e'], [quem.escudo, '#5fc9ea'], [quem.fraco, '#b05cff'], [quem.preso, '#ffe14a']].filter(([tem]) => tem).forEach(([, cor], i) => { ret(a + 55 - i * 8, 18, 7, 5, '#1d1633'); ret(a + 56 - i * 8, 19, 5, 3, cor); });
-    }
-    ctx.save();
-    ctx.translate(Math.round(abalo), 0);
-    const meu = anim?.aliado ?? luta.eu.id; // o aliado toma a frente enquanto ataca
-    sombra(luta.rival.id, 1 + dRival); sombra(meu, 95 + dEu);
-    if (hpRival || Math.floor(t / 80) % 2) figura(luta.rival.id, poseRival, 1 + dRival, CHAO - T + 1 - pulo, true, false, luta.rival.variante);
-    if (hpEu || Math.floor(t / 80) % 2) figura(meu, poseEu, 95 + dEu, CHAO - T + 1 - (1 - pulo), false, false, anim?.aliado ? 'comum' : luta.eu.variante);
-    if (guardaEu) carimbo(ESCUDO, 88, 80, 2);
-    if (guardaRival && anim?.tipo === 'tiro') carimbo(ESCUDO, 52, 80, 2);
-    const topo = CHAO - PD.FOLHAS[luta.rival.id].a - pulo;
-    if (luta.chefe) { const y = Math.max(25, topo - 9); for (const [i, l] of ['x..x..x', 'xx.x.xx', 'xxxxxxx', 'xxxxxxx'].entries()) [...l].forEach((ch, j) => ch === 'x' && ret(26 + j * 2, y + i * 2, 2, 2, '#ffc72e')); }
-    if (!anim && hpRival) { // balão com o que ele prepara: escudo, ou espada com a força do golpe
-      const g = PD.golpePreparado(luta), bx = 60, by = Math.max(27, Math.min(56, topo)), larg = g ? 17 + Math.max(1, g.custo) * 4 : 17;
-      ret(bx, by + 1, larg, 14, '#1d1633'); ret(bx + 1, by, larg - 2, 16, '#1d1633'); ret(bx + 1, by + 1, larg - 2, 14, '#fff'); ret(bx - 2, by + 12, 4, 2, '#fff');
-      carimbo(g ? ESPADA : ESCUDO, bx + 3, by + 3);
-      if (g) for (let i = 0; i < Math.max(1, g.custo); i++) { ret(bx + 15 + i * 4, by + 4, 2, 5, g.custo > 1 ? '#d93a34' : '#f0702f'); ret(bx + 15 + i * 4, by + 10, 2, 2, g.custo > 1 ? '#d93a34' : '#f0702f'); }
-    }
-    if (anim?.tipo === 'amigo') desenharCoracao(46, Math.max(28, topo) - (t - anim.ini) / 90);
-    depois?.();
-    ctx.restore();
-  }
+  // ---------- cena do treino ----------
   // Alturas da bola e do escudo; onde fica o pet na corrida e em que parte do trajeto o obstáculo o alcança.
   const ALTURAS = [66, 84, 102], CORREDOR = 84, ENCONTRO = (CORREDOR + T / 2 + 14) / (L + 28);
   function cenaTreino(t) {
@@ -1950,17 +1802,15 @@
   function quadro(t) {
     requestAnimationFrame(quadro);
     if (mira) $('cursor').style.left = `${posicao(t) * 100}%`;
+    if (modo === 'batalha') return cenaBatalha(t); // em tempo real, todo quadro conta
     if (t - ultimo < 32) return;
-    if (anim?.tipo === 'defesa' && t - ultimo > 400) anim.ini += t - ultimo; // o app saiu da tela: o golpe espera a volta
     ultimo = t;
     if (anim && t - anim.ini >= anim.dur) { const f = anim.fim; anim = null; f?.(); }
-    fundo(t, luta?.onde ? PD.REGIOES[luta.onde].cenario : luta?.torneio ? 'templo' : undefined);
-    if (modo === 'batalha') cenaBatalha(t);
-    else if (modo === 'treino') cenaTreino(t);
+    fundo(t);
+    if (modo === 'treino') cenaTreino(t);
     else cenaCasa(t);
   }
 
-  $('cena').onpointerdown = bloquear;
   $('cena').onclick = () => {
     if (modo !== 'casa' || anim) return;
     if (pet.id === 'ovo') {

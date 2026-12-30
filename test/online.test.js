@@ -1,9 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
-for (const f of ['creatures', 'engine', 'equipe', 'online']) require(`../js/${f}.js`);
+for (const f of ['creatures', 'engine', 'arena', 'equipe', 'online']) require(`../js/${f}.js`);
 const PD = globalThis.PD;
-// Um turno inteiro: o nosso golpe e, se o rival revidar, a defesa.
-const turno = (p, b, qual, precisao, rng, defesa = 0) => { const r = PD.golpear(p, b, qual, precisao, rng); return r.espera ? PD.defender(p, b, defesa, rng) : r; };
 const T = new Date(2026, 0, 10, 9, 0).getTime();
 const pet = (id, extra) => PD.completar(Object.assign(PD.novoPet(T), { id, fome: 4, animo: 4, energia: 0, variante: 'comum', dex: ['ovo', id] }, extra));
 
@@ -65,9 +63,12 @@ test('correio: em ordem, uma vez só, e carta estranha não trava as outras', ()
   assert.equal(PD.abrirCorreio(p, 'outro', [{ seq: 1, tipo: 'premio', conteudo: { moedas: 20 } }], T).length, 1, 'outro perfil conta do começo');
 });
 
-test('luta online para no limite de turnos', () => {
-  const q = (id) => ({ id, nome: '', variante: 'comum', herdados: [], poder: 1, max: 100000 });
-  const p = pet('raiozil', { energia: 1 }), b = PD.batalhaOnline(p, { id: 'x', amigo: true, eu: q('raiozil'), rival: q('gelurso'), sorteios: [0.1, 0.2] });
-  while (!b.fim) turno(p, b, 'rapido', 1, b.rng);
-  assert.deepEqual([b.fim, b.jogadas.length, p.totalBatalhas, p.energia], ['derrota', PD.ONLINE.turnos, 0, 0]);
+test('luta online anota cada acerto e não dá prêmio sozinha', () => {
+  const q = (id) => ({ id, nome: '', variante: 'comum', herdados: [], poder: 1, max: 60 });
+  const p = pet('raiozil', { energia: 1 }), b = PD.batalhaOnline(p, { id: 'x', amigo: true, eu: q('raiozil'), rival: q('gelurso') });
+  while (!b.fim) PD.arena.passo(b);
+  const levei = b.registro.filter(([, quem]) => quem === 1);
+  assert.ok(b.fim === 'derrota' && levei.length && levei.every(([t, , g]) => t <= b.t && g));
+  const r = PD.concluir(p, b);
+  assert.deepEqual([r.moedas, p.totalBatalhas, p.energia], [0, 0, 0]);
 });
