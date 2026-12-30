@@ -108,6 +108,7 @@ details ul { padding: 0 14px 12px 30px; display: grid; gap: 7px; font-size: 21px
 #agora-ir::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 9px; background: #ffc72e; transform: rotate(45deg); vertical-align: 1px; }
 #agora-outra { width: 48px; font-size: 32px; border-left: 2px solid #ffffff2e; }
 .agora-barra button:active { box-shadow: none !important; }
+.caminho .opcao { min-height: 42px; }
 .caminho.alvo { box-shadow: inset 0 0 0 3px #ffc72e; }
 .caminho .dica { color: var(--fosco); font-size: 19px; margin-top: -4px; }
 .lista.missoes .sem-icone { grid-template-columns: 1fr auto auto; }
@@ -219,5 +220,8 @@ input { font: inherit; font-size: 26px; width: 100%; padding: 8px 10px; border: 
 @media (max-height: 880px) { .aparelho { gap: 9px; } .acoes button { gap: 2px; padding-block: 5px 3px; } .acoes canvas { width: 30px; height: 30px; } .acoes.extras canvas { width: 26px; height: 26px; } .fala { min-height: 2.3em; } }
 @media (max-height: 800px) { .agora-barra button { min-height: 36px; font-size: 19px; } .acoes canvas { width: 24px; height: 24px; } .aparelho { padding-block: 10px; gap: 7px; } }
 @media (max-height: 700px) { .aparelho { max-width: 340px; gap: 8px; } .acoes button { min-height: 0; padding: 4px 2px 3px; gap: 1px; font-size: 17px; } .acoes canvas { width: 22px; height: 22px; } .acoes.extras { margin-top: 6px; } .acoes.extras button { padding-block: 3px 2px; } .acoes.extras canvas { width: 22px; height: 22px; } .aparelho { max-width: 320px; } .acoes { gap: 7px 6px; } .fala { min-height: 1.2em; } .tempo { margin-top: -6px; font-size: 18px; } h1 { font-size: 30px; } #ficha { font-size: 18px; line-height: 1; } .mira { gap: 8px; } .medidores { margin-bottom: 8px; } .aparelho { padding-block: 10px; } }
-@media (max-height: 800px) { .fala { min-height: 1.2em; } }
-@media (max-height: 700px) { .visor { width: 268px; justify-self: center; } .lutando .visor, .jogando .visor { width: auto; justify-self: stretch; } }
+/* A cena encolhe o que for preciso para todos os botões caberem sem rolar. */
+@media (max-height: 850px) { .fala { min-height: 1.2em; } .visor { width: min(100%, calc((100dvh - 550px) * 1.25 + 20px)); justify-self: center; } }
+@media (max-height: 800px) { .visor { width: min(100%, calc((100dvh - 508px) * 1.25 + 20px)); } }
+@media (max-height: 700px) { .visor { width: 254px; } }
+.lutando .visor, .jogando .visor { width: auto; justify-self: stretch; }

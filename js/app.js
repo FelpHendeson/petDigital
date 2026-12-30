@@ -695,7 +695,7 @@
       if (segredo) partes.push(p(`Formas raras guardam segredo. Mais ${plural(falta, 'vitória')} ou ${falta === 1 ? 'treino perfeito' : 'treinos perfeitos'} e você descobre um requisito.`));
     }
     if (['supremo', 'lendario'].includes(c.estagio)) partes.push(p('Ele também pode se fundir com outro Supremo ou Lendário, na Equipe.'));
-    abrir(rotas ? 'Próximas evoluções' : 'Evoluções', [...partes, mapa, fechar('Fechar')], 'proximas');
+    abrir(rotas ? 'Próximas evoluções' : 'Evoluções', [mapa, ...partes, fechar('Fechar')], 'proximas'); // o mapa vem antes: a lista passa da dobra
   }
 
   function abrirMemorial() {
