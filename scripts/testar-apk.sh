@@ -84,6 +84,8 @@ toca Evoluções; espera 'Próximas evoluções'; foto 3-proximas; adb shell inp
 toca Evoluções; toca 'Ver o mapa inteiro'; espera 'Evoluções: '; foto 3-evolucoes; adb shell input keyevent BACK; sleep 1
 toca Aventura; espera 'Bosque Sussurrante'; foto 3-aventura; adb shell input keyevent BACK; sleep 1
 toca Equipe; espera 'Guardados: 0 de'; foto 3-equipe; adb shell input keyevent BACK; sleep 1
+toca Jogos; toca 'Jogar Memória'; toca 'Toque para começar.*'; toca 'Carta 1, virada para baixo'; toca 'Carta 2, virada para baixo'; espera '1 jogada'; foto 3-jogo-memoria
+adb shell input keyevent BACK; toca 'Jogar Chuva de comida'; toca 'Toque para começar.*'; sleep 4; foto 3-jogo-chuva; adb shell input keyevent BACK; sleep 1; adb shell input keyevent BACK; sleep 1
 toca Online; espera 'Com uma conta'; foto 3-online; adb shell input keyevent BACK; sleep 1
 if tem 'text="Passos"'; then # só com sensor e Google Play Services
   toca Passos; toca 'Contar meus passos'; toca 'Allow|Permitir'; sleep 3; foto 3-passos; adb shell input keyevent BACK; sleep 1

@@ -295,6 +295,7 @@
     batalha: { nome: 'Lutar 3 batalhas', meta: 3 },
     vitoria: { nome: 'Vencer 2 batalhas', meta: 2 },
     aventura: { nome: 'Vencer ou recrutar 2 rivais na Aventura', meta: 2 },
+    jogo: { nome: 'Ganhar medalha em 2 mini games', meta: 2 },
   };
   // Um por dia em que o jogo é aberto, em ciclo. Faltar um dia não faz perder o lugar.
   PD.PRESENTES = [{ moedas: 15 }, { item: 'fruta' }, { moedas: 25 }, { item: 'bola' }, { moedas: 35 }, { item: 'banquete' }, { item: 'prisma' }];
@@ -336,6 +337,9 @@
     trofeus5: { nome: 'Veterano', desc: 'Ganhe 5 troféus', meta: 5, moedas: 120, valor: (p) => p.feitos.trofeus },
     passos1: { nome: 'Perna boa', desc: 'Ande 10 mil passos', meta: 10000, moedas: 30, valor: (p) => p.passos.total },
     passos2: { nome: 'Andarilho', desc: 'Ande 200 mil passos', meta: 200000, moedas: 150, valor: (p) => p.passos.total },
+    jogos1: { nome: 'Hora do recreio', desc: 'Ganhe medalha em um mini game', meta: 1, moedas: 10, valor: (p) => Object.keys(p.jogos.recordes).length },
+    jogos50: { nome: 'Só mais uma', desc: 'Termine 50 partidas de mini games', meta: 50, moedas: 60, valor: (p) => p.jogos.partidas },
+    jogosOuro: { nome: 'Rei do fliperama', desc: 'Ganhe ouro em todos os mini games', meta: 4, moedas: 120, valor: (p) => Object.entries(p.jogos.recordes).filter(([id, n]) => PD.medalha(id, n) === 3).length },
   };
 
   PD.PREMIO_MISSAO = 15;
