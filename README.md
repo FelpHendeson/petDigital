@@ -20,6 +20,7 @@ O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cad
 - **Vida**: bem cuidado, o pet é imortal. Só parte se você vir a doença e deixá-lo 48 horas acordado sem remédio, ou se passar mais de 7 dias sem abrir o jogo.
 - **Batalha**: quatro ataques, movidos a carga. Fogo vence planta, planta vence raio, raio vence água, água vence fogo; luz e sombra se ferem mais. Os tipos Guardião, Glitch e Fera formam outro triângulo.
 - **Aventura**: seis regiões, cada uma com cinco rivais e um chefe. O avanço passa de um pet para o outro.
+- **Mini games**: Chuva de comida, Subida, Memória e Junta iguais. Não gastam energia e rendem moedas, ânimo e, no jogo do dia, uma fruta de energia.
 - **Aliados**: na Aventura, um rival com metade da vida aceita conversa ou presentes e pode ser recrutado. Um aliado vai junto e ataca uma vez por luta.
 - **Ninho**: os chefes, e às vezes os rivais, dão ovos de elemento e raros. Escolha qual chocar ao começar outro ovo.
 - **Equipe**: guarde até cinco pets e troque quem fica com você. Para os guardados o tempo não passa.
@@ -54,6 +55,8 @@ O tempo passa também com o app fechado.
 - `js/engine.js`: regras do jogo, sem tela
 - `js/equipe.js`: pets guardados, fusão, filhotes e expedições, também sem tela
 - `js/online.js`: amigos, trocas, batalha online, torneio, correio e passos, também sem tela
+- `js/jogos.js`: mini games, com prêmios e simulação, também sem tela
+- `js/arcade.js`: tela dos mini games
 - `js/sprites.js`: carregamento dos desenhos
 - `js/app.js`: tela e animação
 - `js/som.js`: efeitos sonoros

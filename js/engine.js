@@ -54,7 +54,7 @@
     if (contou) { p.mimos--; afeto(p, AM.carinho); }
     return { contou };
   }
-  // Pet de antes da 8.0: o poder vira atributos iguais, e a amizade é estimada pelo estágio e pelos descuidos.
+  // Pet de antes da 9.0: o poder vira atributos iguais, e a amizade é estimada pelo estágio e pelos descuidos.
   const AMIZADE_ANTIGA = { ovo: 0, bebe: 5, novato: 20, campeao: 40, supremo: 60, lendario: 80, fusao: 80 };
   function completar(q) {
     q.atributos = distribuir(q.poder, q.atributos);
@@ -88,6 +88,7 @@
     passos: { saldo: 0, total: 0, ...p.passos, dias: { ...p.passos?.dias } },
     pistas: { ...p.pistas }, // rota rara: quantos requisitos já foram revelados
     contaPista: p.contaPista ?? 0,
+    jogos: { dia: '', moedas: 0, amizade: 0, premio: false, partidas: 0, ...p.jogos, recordes: { ...p.jogos?.recordes } }, // mini games (jogos.js)
     opcoes: { som: true, vibrar: true, avisos: false, tutorial: [], ...p.opcoes },
   });
 

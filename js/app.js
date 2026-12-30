@@ -8,7 +8,7 @@
   const calmo = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let pet = carregar();
-  let modo = 'casa'; // casa | treino | batalha | evolucao | nuvem (buscando o jogo salvo)
+  let modo = 'casa'; // casa | treino | batalha | jogo (arcade.js) | evolucao | nuvem (buscando o jogo salvo)
   const MEIO = (L - T) / 2;
   let x = MEIO, destino = MEIO, virado = false;
   let anim = null; // { tipo, ini, dur, ... }
@@ -64,6 +64,10 @@
     trofeu: '..kkkkkkkk..|.kkyyyyyykk.|k.kywyyyyk.k|k.kywyyyyk.k|.kkywyyyykk.|...kyyyyk...|....kyyk....|.....kk.....|.....kk.....|....kyyk....|...kyyyyk...|...kkkkkk...',
     online: '....kkkk....|..kkccggkk..|.kccccgggck.|.kccgggggck.|kccgggggccck|kcccggggccck|kccccgggccck|kcccccggccgk|.kcccccccgk.|.kccccccggk.|..kkcccckk..|....kkkk....',
     passos: '............|....kkkk....|....kbbbk...|....kbbbbk..|....kbbbbk..|...kkbbbbk..|.kkbbbwbwbk.|kbbbbwbwbbbk|kbbbbbbbbbbk|kwwwwwwwwwwk|.kkkkkkkkkk.|............',
+    jogos: '............|............|..kkk..kkk..|.kbbbkkbbbk.|kbbwbbbbrbbk|kbwwwbbybgbk|kbbwbbbbcbbk|kbbbbbbbbbbk|kbbbkkkkbbbk|.kbk....kbk.|..k......k..|............',
+    nuvem: '.....kk.....|....kggk....|....kyyk....|.....kk.....|............|....kkkk....|..kkwwwwkk..|.kwwwwwwwwk.|kwwwwwwwwwwk|kwwwwwwwwwwk|.kssssssssk.|..kkkkkkkk..',
+    cartas: '............|.kkkkkk.....|kwwwwwwk....|kwrwrwwk....|kwrrrwwkkkk.|kwwrwwwkbbbk|kwwwwwwkbbbk|kwwwwwwkbbbk|.kkkkkkkbbbk|....kbbbbbbk|....kbbbbbbk|.....kkkkkk.',
+    junta: 'kkkkk..kkkkk|kyyyk..kyyyk|kyyyk..kyyyk|kyyyk..kyyyk|kkkkk..kkkkk|............|.....kk.....|..kkkkkkkk..|..kooooook..|..kooooook..|..kooooook..|..kkkkkkkk..',
     elixir: '....kkkk....|....knnk....|....kwwk....|....kwwk....|...kwwwwk...|..kwwwwwwk..|.kppppppppk.|.kpwpppppRk.|.kpppppppRk.|.kppppppRRk.|..kpppRRRk..|...kkkkkk...',
   };
   function icone(nome, troca) {
@@ -86,7 +90,7 @@
     ['missoes', 'Missões', () => abrirMissoes()], ['loja', 'Loja', abrirLoja],
     ['mochila', 'Mochila', abrirMochila], ['album', 'Evoluções', () => abrirProximas()],
     ['ficha', 'Ficha', abrirFicha], ['equipe', 'Equipe', () => abrirEquipe()],
-    ['online', 'Online', () => abrirOnline()], ...(PD.aparelho.temPassos ? [['passos', 'Passos', () => abrirPassos()]] : []),
+    ['jogos', 'Jogos', () => arcade.abrirJogos()], ['online', 'Online', () => abrirOnline()], ...(PD.aparelho.temPassos ? [['passos', 'Passos', () => abrirPassos()]] : []),
   ];
   const CUIDADOS = ['carne', 'doce', 'limpar', 'remedio', 'treino']; // estes acordam o pet
   $('guia').onclick = () => { if (modo === 'casa' && !anim) { som('toque'); abrirGuia(); } };
@@ -102,7 +106,7 @@
       fn();
     };
     botoes[id] = b;
-    $(['online', 'passos'].includes(id) ? 'extras' : 'acoes').append(b);
+    $(['jogos', 'online', 'passos'].includes(id) ? 'extras' : 'acoes').append(b);
   }
 
   botoes.ajustes = $('ajustes');
@@ -120,7 +124,7 @@
     if (pet.animo === 0) return 'Está triste. Um doce ou uma vitória ajudam.';
     if (pet.coco >= 3) return 'Que sujeira! Hora de limpar.';
     if (pet.fome === 1) return 'A barriga está roncando.';
-    if (pet.energia === 0) return 'Cansado. Precisa descansar um pouco.';
+    if (pet.energia === 0) return 'Cansado. Enquanto a energia volta, que tal um jogo?';
     if (pet.animo === PD.MAX && pet.fome === PD.MAX) return 'Está feliz da vida!';
     return 'Tudo bem por aqui.';
   }
@@ -175,6 +179,7 @@
     botoes.equipe.classList.toggle('pede', pet.equipe.some((g) => PD.jaVoltou(g, Date.now())) || (!pet.opcoes.tutorial.includes('equipe') && !['ovo', 'bebe'].includes(c.estagio)));
     botoes.album.classList.toggle('pede', !pet.opcoes.tutorial.includes('proximas') && !!PD.ROTAS[pet.id] && vivo);
     botoes.online.classList.toggle('pede', pedeOnline());
+    botoes.jogos.classList.toggle('pede', !pet.opcoes.tutorial.includes('jogos') && pet.energia === 0);
     botoes.passos?.classList.toggle('pede', vivo && pet.energia <= 1 && pet.passos.saldo >= PD.PASSOS.porEnergia);
     botoes.ajustes.classList.toggle('pede', !!versaoNova || !!PD.nuvem.conta()?.expirou);
     if (modo === 'casa' && Date.now() > falaAte) {
@@ -984,6 +989,12 @@
         ...PD.ataques('solarion').map((a) => `${['Investida', 'Golpe próprio', 'Técnica do elemento', 'Golpe final'][['rapido', 'especial', 'tecnica', 'final'].indexOf(a.id)]}: ${a.custo ? `gasta ${a.custo} de carga` : 'grátis, rende 1 de carga'}${{ tecnica: ', a partir de Campeão', final: ', a partir de Supremo' }[a.id] ?? ''}. ${a.id === 'tecnica' ? 'Cada elemento tem um efeito.' : a.id === 'rapido' ? 'Não usa o elemento.' : a.desc}`),
         'Acertar bem no centro rende 1 de carga extra.',
         ...Object.values(PD.ELEMENTOS).filter((e) => e.tecnica).map((e) => `${e.nome}, ${e.tecnica}: ${PD.EFEITOS[e.efeito]}`)),
+      topico('Mini games',
+        'Ficam em Jogos e não gastam energia: dá para jogar quando quiser, até com ele dormindo ou ainda no ovo.',
+        `Medalha rende moedas: ${PD.ARCADE.moedas.map((n, i) => `${PD.MEDALHAS[i + 1].toLowerCase()} ${n}`).join(', ')}, até ${PD.ARCADE.limite} por dia. Rende também 1 de ânimo e, nas ${PD.ARCADE.amizade} primeiras do dia, 1 de amizade.`,
+        `Todo dia um deles é o jogo do dia: ${PD.MEDALHAS[PD.ARCADE.minPremio].toLowerCase()} ou melhor nele rende uma ${PD.ITENS[PD.ARCADE.premio].nome}, que devolve energia.`,
+        ...Object.values(PD.JOGOS).map((j) => `${j.nome}: bronze, prata e ouro ${j.menor ? 'com até' : 'a partir de'} ${j.unidade === 'nível' ? `nível ${j.medalhas.join(', ')}` : `${j.medalhas.join(', ')} ${j.unidade}s`}.`),
+        'Doente ou de repouso, ele só pode os jogos parados. O tempo espera enquanto você joga e é compensado depois.'),
       topico('Aventura',
         `São ${Object.keys(PD.REGIOES).length} regiões. Em cada uma, vença os rivais da trilha e depois o chefe para abrir a próxima. Perder não faz voltar atrás.`,
         'O avanço, os aliados e os ovos são seus: continuam quando o pet dá lugar a outro.',
@@ -1051,7 +1062,7 @@
         'Alguns ovos já nascem com cores raras, que ficam por toda a vida. A cada geração a chance aumenta.',
         ...Object.values(PD.VARIANTES).filter((v) => v.chance).map((v) => `${v.nome} (${Math.round(v.chance * 100)}%): ${v.efeito}`),
         'O Prisma, na Loja, muda a variante.'),
-      topico('Moedas e prêmios', 'Vêm de vitórias, das três missões do dia, de treinos perfeitos, do presente do dia e das conquistas. Na Loja viram itens e cenários.',
+      topico('Moedas e prêmios', 'Vêm de vitórias, das três missões do dia, dos mini games, de treinos perfeitos, do presente do dia e das conquistas. Na Loja viram itens e cenários.',
         'O presente fica em Missões, um por dia, e melhora a cada um até o sétimo. Faltar um dia não perde o lugar.'),
       topico('Conta e nuvem', 'A conta é opcional e fica em Ajustes. Com ela, o jogo é salvo na nuvem enquanto você joga e ao sair.',
         'Em outro celular, entre com a mesma conta para continuar com o mesmo pet. Se os dois tiverem jogos diferentes, você escolhe qual fica.'),
@@ -1620,10 +1631,24 @@
 
   // Botão voltar do Android: devolve true se havia algo para fechar.
   PD.voltar = () => {
+    if (modo === 'jogo' && !$('janela').open) { arcade.sair(); return true; }
     if (!$('janela').open || escolhendo) return false; // na escolha do jogo, voltar sai do app
     $('janela').close();
     return true;
   };
+
+  // ---------- mini games ----------
+  // Pinta a paisagem em outra tela de 160x128.
+  function pintarFundo(tela, t, onde) {
+    const antes = ctx;
+    ctx = tela.getContext('2d');
+    fundo(t, onde);
+    ctx = antes;
+  }
+  const arcade = PD.criarArcade({
+    pet: () => pet, comecar: () => { modo = 'jogo'; }, terminar: () => { modo = 'casa'; pintarPainel(); },
+    som, vibrar, nome, salvar, contar, icone, retrato, pintarFundo, el, p, opcao: (...a) => opcao(...a), acao, fechar, abrir, plural, tela: $('nome').closest('main'),
+  });
 
   // ---------- cena ----------
   const ret = (a, b, w, h, cor) => { ctx.fillStyle = cor; ctx.fillRect(Math.round(a), Math.round(b), w, h); };
@@ -1817,7 +1842,7 @@
   function quadro(t) {
     requestAnimationFrame(quadro);
     if (mira) $('cursor').style.left = `${posicao(t) * 100}%`;
-    if (t - ultimo < 32) return;
+    if (modo === 'jogo' || t - ultimo < 32) return; // o mini game tem a própria tela
     ultimo = t;
     if (anim && t - anim.ini >= anim.dur) { const f = anim.fim; anim = null; f?.(); }
     fundo(t, luta?.onde ? PD.REGIOES[luta.onde].cenario : luta?.torneio ? 'templo' : undefined);
