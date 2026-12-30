@@ -38,7 +38,7 @@
     const golpes = b.eu.golpes.map((g, i) => {
       const v = g.id === 'rapido' ? PD.vantagemTipo(b.eu.id, b.rival.id) : PD.vantagem(g.de ?? b.eu.id, b.rival.id);
       const nota = v > 1.02 ? 'forte' : v < 0.98 ? 'fraco' : '', falta = el('i', 'recarga');
-      const x = botao(`golpe ${g.id === 'final' ? 'final' : ''}`, falta, el('span', '', g.nome), ...(nota ? [el('small', nota, `${nota} x${v.toFixed(1).replace('.', ',')}`)] : []));
+      const x = botao(`golpe ${g.id === 'final' ? 'final' : ''}`, falta, el('span', '', g.nome), ...(nota ? [el('small', nota, `${nota} x${String(Math.round(v * 100) / 100).replace('.', ',')}`)] : []));
       x.style.setProperty('--cor', cor(g));
       x.setAttribute('aria-keyshortcuts', String(i + 1));
       let ini = null;

@@ -164,6 +164,7 @@ input { font: inherit; font-size: 26px; width: 100%; padding: 8px 10px; border: 
 .fatos dd { font-weight: 400; text-align: right; }
 .lutando { place-items: start center; overscroll-behavior: none; }
 .lutando .aparelho { gap: 8px; touch-action: none; max-width: min(440px, max(300px, calc(100dvh - 330px))); }
+@media (max-width: 600px) { .lutando .aparelho { min-height: 100dvh; align-content: space-between; } } /* comandos perto dos polegares */
 .lutando .topo, .lutando .fala, .lutando .tempo, .lutando .agora-barra { display: none; }
 .lutando #cena { cursor: default; }
 .luta { display: grid; gap: 8px; }

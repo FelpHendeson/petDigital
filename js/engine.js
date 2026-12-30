@@ -498,19 +498,19 @@
   const vantagem = (a, b) => vantagemElemento(a, b) * vantagemTipo(a, b);
 
   // Os quatro ataques de uma criatura, mais os que ela herdou. "forma" é como o golpe acontece na arena:
-  // investida (vai com o corpo), tiro (voa reto), area (marca o chão e estoura) e raio (atravessa a arena).
+  // investida (vai com o corpo), tiro (voa do jeito do elemento, em PD.TIROS), area (marca o chão e estoura) e raio (atravessa a arena).
   // Em segundos: "prepara" antes de sair, "recarga" até poder usar de novo, "inicio" até a primeira vez.
   // "peso" é a preferência do rival na hora de escolher.
-  const TIRO = { forma: 'tiro', prepara: 0.2, vel: 175, raio: 7, alcance: 230, inicio: 0 };
+  const tiroDe = (elemento) => ({ forma: 'tiro', prepara: 0.2, alcance: 230, inicio: 0, ...PD.TIROS[elemento] });
   function ataques(id, herdados = []) {
     const c = PD.CRIATURAS[id], e = PD.ELEMENTOS[c.elemento];
     const nivel = Object.keys(PD.ESTAGIOS).indexOf(c.estagio);
     return [
-      { id: 'rapido', nome: 'Investida', mult: 0.7, forma: 'investida', prepara: 0.1, recarga: 1, inicio: 0, alcance: 62, peso: 3, desc: 'Avança e bate de perto. Sem elemento.' },
-      { id: 'especial', nome: c.golpe, mult: 1.1, ...TIRO, recarga: 2.2, peso: 4, desc: 'Golpe próprio. Voa reto.' },
+      { id: 'rapido', nome: 'Investida', mult: 0.7, forma: 'investida', prepara: 0.1, recarga: 1.4, inicio: 0, alcance: 62, peso: 3, desc: 'Avança e bate de perto. Sem elemento.' },
+      { id: 'especial', nome: c.golpe, mult: 1.1, ...tiroDe(c.elemento), recarga: 2.2, peso: 4, desc: 'Golpe próprio.' },
       { id: 'tecnica', nome: e.tecnica, mult: 0.8, efeito: e.efeito, forma: 'area', prepara: 0.15, demora: 0.65, raio: 30, alcance: 150, recarga: 7, inicio: 2, peso: 3, desc: PD.EFEITOS[e.efeito], falta: nivel < 3 && 'Campeão' },
       { id: 'final', nome: e.final, mult: 2.1, forma: 'raio', prepara: 0.7, raio: 11, alcance: 400, recarga: 13, inicio: 7, peso: 6, desc: 'Demora a sair, mas atravessa a arena.', falta: nivel < 4 && 'Supremo' },
-      ...herdados.filter((h) => h !== id).map((h) => ({ id: `herdado-${h}`, de: h, nome: PD.CRIATURAS[h].golpe, mult: 1, ...TIRO, recarga: 3.5, peso: 3, desc: `Herdado, de ${PD.ELEMENTOS[PD.CRIATURAS[h].elemento].nome}.` })),
+      ...herdados.filter((h) => h !== id).map((h) => ({ id: `herdado-${h}`, de: h, nome: PD.CRIATURAS[h].golpe, mult: 1, ...tiroDe(PD.CRIATURAS[h].elemento), recarga: 3.5, peso: 3, desc: `Herdado, de ${PD.ELEMENTOS[PD.CRIATURAS[h].elemento].nome}.` })),
     ];
   }
   const BT = PD.BATALHA;
