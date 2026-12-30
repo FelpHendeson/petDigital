@@ -4,7 +4,7 @@
 (function (PD) {
   // Aumente "versao" e rode "npm run regras" ao mudar qualquer número que vale na batalha: o servidor precisa da mesma tabela.
   PD.ONLINE = {
-    versao: 1,
+    versao: 2,
     turnos: 60, // sem vencedor até aqui, quem desafiou perde
     prazo: 30, // minutos para terminar uma luta aberta
     premioAmigo: 20, // moedas pela primeira vitória do dia contra cada amigo
@@ -30,7 +30,7 @@
 
   // O que o servidor precisa saber das regras. Vai para a tabela interno.regras.
   PD.regrasOnline = () => ({
-    ...PD.ONLINE, torneio: PD.TORNEIO, carga: PD.CARGA_MAX, herancaMax: PD.REGRAS.herancaMax,
+    ...PD.ONLINE, torneio: PD.TORNEIO, carga: PD.CARGA_MAX, batalha: PD.BATALHA, herancaMax: PD.REGRAS.herancaMax,
     tetos: ESTAGIOS.map((e) => PD.ESTAGIOS[e].tetoPoder ?? 0),
     criaturas: Object.fromEntries(Object.entries(PD.CRIATURAS).map(([id, c]) => [id, [ESTAGIOS.indexOf(c.estagio), c.elemento, c.tipo, c.base]])),
     elementos: Object.fromEntries(Object.entries(PD.ELEMENTOS).map(([id, e]) => [id, [e.vence, e.efeito ?? '']])),
@@ -45,9 +45,10 @@
   // para lá, onde é refeita com os mesmos números.
   function batalhaOnline(p, r) {
     p.energia--;
-    const lado = (q) => ({ id: q.id, nome: q.nome, variante: PD.tinta(limparRetrato(q)), herdados: q.herdados, poder: q.poder, hp: q.max, max: q.max, carga: 1, queima: 0, escudo: false, fraco: 0, preso: false });
+    const lado = (q) => ({ id: q.id, nome: q.nome, variante: PD.tinta(limparRetrato(q)), herdados: q.herdados, poder: q.poder, hp: q.max, max: q.max, carga: 1, queima: 0, escudo: false, fraco: 0, preso: false, perfil: { ...PD.NEUTRO, ...q.perfil } });
     let i = 0;
-    return { online: r.id, torneio: !r.amigo, quem: r.quem, eu: lado(r.eu), rival: lado(r.rival), aliado: null, fim: null, jogadas: [], rng: () => r.sorteios[i++ % r.sorteios.length] };
+    const b = { online: r.id, torneio: !r.amigo, quem: r.quem, eu: lado(r.eu), rival: lado(r.rival), aliado: null, fim: null, jogadas: [], rng: () => r.sorteios[i++ % r.sorteios.length] };
+    return PD.preparar(b, b.rng);
   }
   // Só depois de o servidor confirmar. As moedas vêm pelo correio.
   function fimOnline(p, venceu) {

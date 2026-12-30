@@ -4,6 +4,8 @@ require('../js/creatures.js');
 require('../js/engine.js');
 require('../js/equipe.js');
 const PD = globalThis.PD;
+// Um turno inteiro: o nosso golpe e, se o rival revidar, a defesa.
+const turno = (p, b, qual, precisao, rng, defesa = 0) => { const r = PD.golpear(p, b, qual, precisao, rng); return r.espera ? PD.defender(p, b, defesa, rng) : r; };
 
 const MIN = 60000;
 const DIA = new Date(2026, 0, 10, 9, 0).getTime(); // 9h da manhã
@@ -157,7 +159,7 @@ test('mirar bem vence, mirar mal perde', () => {
     for (let i = 0; i < 400; i++) {
       const p = pet('brasalto', { poder: 5 });
       const b = PD.novaBatalha(p).batalha;
-      while (!b.fim) PD.golpear(p, b, b.eu.carga ? 'especial' : 'rapido', precisao);
+      while (!b.fim) turno(p, b, b.eu.carga ? 'especial' : 'rapido', precisao);
       if (b.fim === 'vitoria') v++;
     }
     return v / 400;
@@ -174,13 +176,13 @@ test('efeitos dos ataques', () => {
     return [p, b];
   };
   let [p, b] = luta('raiozil');
-  const r = PD.golpear(p, b, 'tecnica', 0.5);
+  const r = turno(p, b, 'tecnica', 0.5);
   assert.ok(r.presoRival && !r.dele && !b.rival.preso);
   assert.equal(b.eu.carga, 1);
   [p, b] = luta('auralume');
-  assert.ok(PD.golpear(p, b, 'tecnica', 0.5).meio.eu > 50);
+  assert.ok(turno(p, b, 'tecnica', 0.5).meio.eu > 50);
   [p, b] = luta('fornalux');
-  assert.ok(PD.golpear(p, b, 'tecnica', 0.5).queimaRival > 0);
+  assert.ok(turno(p, b, 'tecnica', 0.5).queimaRival > 0);
   assert.deepEqual(PD.ataques('brasalto').map((a) => !!a.falta), [false, false, true, true]);
   assert.deepEqual(PD.ataques('fenixal').map((a) => !!a.falta), [false, false, false, false]);
 });
@@ -337,7 +339,7 @@ test('as vitórias do Memorial valem para as conquistas de quem atualiza', () =>
 });
 
 // ---------- aventura ----------
-const vencer = (p, b) => { b.rival.hp = 1; return PD.golpear(p, b, 'rapido', 0.5, () => 0.5); };
+const vencer = (p, b) => { b.rival.hp = 1; return turno(p, b, 'rapido', 0.5, () => 0.5); };
 const entrar = (p, id, explorar, rng) => { p.energia = 5; return PD.novaAventura(p, id, explorar, rng); };
 
 test('a trilha leva ao chefe, e o chefe abre a próxima região', () => {
@@ -367,7 +369,7 @@ test('perder não faz voltar atrás, e rival fraco demais não conta para evolui
   const p = pet('fornalux', { aventura: { bosque: 3 } });
   let { batalha: b } = entrar(p, 'bosque');
   b.eu.hp = 1; b.rival.max = b.rival.hp = 9999;
-  PD.golpear(p, b, 'rapido', 0, () => 0.5);
+  turno(p, b, 'rapido', 0, () => 0.5);
   assert.deepEqual([b.fim, p.aventura.bosque], ['derrota', 3]);
   const forte = pet('fenixal');
   ({ batalha: b } = entrar(forte, 'bosque'));
@@ -386,11 +388,12 @@ test('recrutar: só ferido, resposta certa acalma, errada irrita', () => {
   const p = pet('fornalux', { mochila: { fruta: 1 } });
   const { batalha: b } = entrar(p, 'bosque'); // musgoto, Guardião: prefere fruta
   assert.equal(PD.puxarConversa(p, b).ok, false);
-  b.rival.hp = Math.floor(b.rival.max / 2);
+  Object.assign(b.rival, { hp: Math.floor(b.rival.max / 2), prepara: 'rapido' });
   const fala = PD.puxarConversa(p, b).msg;
   assert.equal(PD.puxarConversa(p, b).msg, fala, 'a fala fica até ser respondida');
   const errada = Object.keys(PD.RESPOSTAS).find((k) => k !== b.fala.humor);
-  assert.ok(PD.responder(p, b, errada).dele);
+  assert.ok(PD.responder(p, b, errada).espera);
+  PD.defender(p, b, 0);
   assert.equal(b.paciencia, 1);
   PD.puxarConversa(p, b);
   assert.equal(PD.responder(p, b, b.fala.humor).dele, null);
@@ -404,8 +407,8 @@ test('recrutar: só ferido, resposta certa acalma, errada irrita', () => {
 
 test('na segunda resposta errada a conversa acaba', () => {
   const p = pet('fenixal'), { batalha: b } = entrar(p, 'bosque');
-  b.rival.hp = 5;
-  for (let i = 0; i < 2; i++) { PD.puxarConversa(p, b); PD.responder(p, b, Object.keys(PD.RESPOSTAS).find((k) => k !== b.fala.humor)); }
+  Object.assign(b.rival, { hp: 5, prepara: 'rapido' });
+  for (let i = 0; i < 2; i++) { PD.puxarConversa(p, b); PD.responder(p, b, Object.keys(PD.RESPOSTAS).find((k) => k !== b.fala.humor)); PD.defender(p, b, 1); b.rival.prepara = 'rapido'; }
   assert.equal(PD.puxarConversa(p, b).ok, false);
 });
 
@@ -428,8 +431,8 @@ test('o chefe se enfurece uma vez, com metade da vida', () => {
   b.rival.carga = 0;
   b.rival.hp = Math.floor(b.rival.max / 2) + 1;
   b.eu.hp = 999;
-  assert.ok(PD.golpear(p, b, 'rapido', 0, () => 0).furia);
-  assert.ok(!PD.golpear(p, b, 'rapido', 0, () => 0).furia);
+  assert.ok(turno(p, b, 'rapido', 0, () => 0).furia);
+  assert.ok(!turno(p, b, 'rapido', 0, () => 0).furia);
 });
 
 test('cada ovo tem o próprio sorteio, e o raro sempre traz variante', () => {

@@ -7,6 +7,8 @@ const path = require('node:path');
 const { spawnSync } = require('node:child_process');
 for (const f of ['creatures', 'engine', 'equipe', 'online']) require(`../js/${f}.js`);
 const PD = globalThis.PD;
+// Um turno inteiro: o nosso golpe e, se o rival revidar, a defesa.
+const turno = (p, b, qual, precisao, rng, defesa = 0) => { const r = PD.golpear(p, b, qual, precisao, rng); return r.espera ? PD.defender(p, b, defesa, rng) : r; };
 const pasta = path.join(__dirname, '../supabase/migrations');
 const migracoes = fs.readdirSync(pasta).sort().map((f) => fs.readFileSync(path.join(pasta, f), 'utf8'));
 
@@ -57,13 +59,14 @@ test('servidor', { skip: !URL_PG && 'sem PG_TESTE' }, async (t) => {
     const casos = [], fins = { vitoria: 0, derrota: 0 };
     for (let n = 0; n < 1500; n++) {
       const a = um(ids), perto = ids.filter((id) => PD.CRIATURAS[id].estagio === PD.CRIATURAS[a].estagio), b = um(perto);
-      const lutador = (id) => { const poder = PD.CRIATURAS[id].base + Math.floor(sorte() * 60); return { id, nome: '', variante: 'comum', herdados: sorte() < 0.5 ? [um(ids), um(ids)].filter((x, i, l) => l.indexOf(x) === i) : [], poder, max: Math.round(50 + poder * 1.5) }; };
+      const quase = () => Math.round((0.93 + sorte() * 0.26) * 100) / 100, perfil = () => ({ ataque: quase(), defesa: quase(), agilidade: quase(), tecnica: quase() });
+      const lutador = (id) => { const poder = PD.CRIATURAS[id].base + Math.floor(sorte() * 60); return { id, nome: '', variante: 'comum', herdados: sorte() < 0.5 ? [um(ids), um(ids)].filter((x, i, l) => l.indexOf(x) === i) : [], poder, max: Math.round(50 + poder * 1.5), ...(sorte() < 0.7 && { perfil: perfil() }) }; };
       const eu = lutador(a), rival = lutador(b), sorteios = Array.from({ length: 120 }, () => Math.floor(sorte() * 10000) / 10000);
       const p = pet(a), luta = PD.batalhaOnline(p, { id: 'x', eu, rival, sorteios });
       const moedas = p.moedas, habil = sorte();
       while (!luta.fim) {
         const pode = PD.ataques(a, eu.herdados).filter((g) => !g.falta && g.custo <= luta.eu.carga);
-        PD.golpear(p, luta, um(pode).id, habil * 0.6 + sorte() * 0.5, luta.rng);
+        turno(p, luta, sorte() < 0.2 ? 'guarda' : um(pode).id, habil * 0.6 + sorte() * 0.5, luta.rng, habil * 0.6 + sorte() * 0.5);
       }
       assert.equal(p.moedas, moedas, 'online, o prêmio é do servidor');
       fins[luta.fim]++;
@@ -76,8 +79,8 @@ test('servidor', { skip: !URL_PG && 'sem PG_TESTE' }, async (t) => {
   await t.test('jogada impossível, luta pela metade ou lixo valem derrota', () => {
     const q = { id: 'brasalto', poder: 9999, max: 9999, herdados: [] }, fraco = { id: 'musgoto', poder: 1, max: 1, herdados: [] };
     const simular = (j) => admin(`select interno.simular(${lit(q)}, ${lit(fraco)}, '{0.5,0.5}', ${j});`);
-    assert.equal(simular(lit([['rapido', 1]])), 'vitoria');
-    for (const j of [[['final', 1]], [['tecnica', 1]], [['herdado-ovo', 1]], [['x', 1]], [], [['rapido']], [['rapido', 'a']], ['rapido'], [[null, 1]], {}]) assert.equal(simular(lit(j)), 'derrota', JSON.stringify(j));
+    assert.equal(simular(lit([['rapido', 1, 0]])), 'vitoria');
+    for (const j of [[['final', 1, 0]], [['tecnica', 1, 0]], [['herdado-ovo', 1, 0]], [['x', 1, 0]], [], [['rapido']], [['rapido', 1]], [['rapido', 1, 'a']], [['rapido', 'a', 0]], ['rapido'], [[null, 1, 0]], [['guarda', 1, 1]], {}]) assert.equal(simular(lit(j)), 'derrota', JSON.stringify(j));
     assert.equal(simular('null'), 'derrota');
   });
 
@@ -117,6 +120,10 @@ test('servidor', { skip: !URL_PG && 'sem PG_TESTE' }, async (t) => {
     const [bia] = estado('ana').amigos.filter((a) => a.codigo === codigo.bia);
     assert.equal(bia.pet.poder, 47 + 60 + 40, 'o poder para no que a espécie alcança');
     assert.deepEqual([bia.pet.herdados, bia.formas], [['gotim', 'nevim'], 1]);
+    assert.deepEqual(bia.pet.perfil, PD.NEUTRO, 'sem atributos, equilibrado');
+    const treinado = pet('raiozil', { poder: 60, atributos: { forca: 40, defesa: 0, agilidade: 13, mente: 7 } });
+    salvar('bia', treinado);
+    assert.deepEqual(estado('ana').amigos.find((a) => a.codigo === codigo.bia).pet.perfil, PD.atributosDeLuta(treinado));
   });
 
   // Luta sempre com o golpe mais fraco e a mira dada.
@@ -124,7 +131,7 @@ test('servidor', { skip: !URL_PG && 'sem PG_TESTE' }, async (t) => {
     const r = rpc(quem, 'luta_abrir', PD.ONLINE.versao, amigo ?? null, igual);
     assert.ok(r.ok, r.msg);
     const b = PD.batalhaOnline(p, r);
-    while (!b.fim) PD.golpear(p, b, 'rapido', mira, b.rng);
+    while (!b.fim) turno(p, b, 'rapido', mira, b.rng);
     return { r, b, f: rpc(quem, 'luta_fechar', r.id, b.jogadas) };
   }
 

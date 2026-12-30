@@ -48,6 +48,17 @@
     fera: { nome: 'Fera', vence: 'guardiao', presente: 'banquete' },
   };
 
+  // Batalha por turnos: o rival anuncia o que vai fazer, você golpeia e depois se defende no tempo certo.
+  PD.BATALHA = {
+    guarda: 0.35, // parte do dano que passa por quem está em guarda
+    contra: 0.5, // força a mais no golpe seguinte a uma guarda que segurou um ataque
+    guardaRival: 0.2, // chance de o rival preparar guarda
+    forcaRival: 1.5, defesa: 0.7, // força dos golpes do rival; parte do dano que a defesa no tempo certo tira
+    perfeita: 0.92, // precisão a partir da qual um golpe ou uma defesa rende 1 de carga
+    ritmo: 0.15, ritmoMax: 3, // força a mais por golpe diferente do anterior, somando até o máximo
+    perfil: 0.25, // quanto pesa ter treinado um atributo mais do que os outros. Treino por igual não muda nada.
+  };
+
   // Cada linha: id, nome, estágio, elemento, tipo, poder base, golpe especial.
   PD.CRIATURAS = Object.fromEntries([
     ['ovo', 'Ovo', 'ovo', 'neutro', 'guardiao', 0, ''],

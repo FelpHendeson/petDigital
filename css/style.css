@@ -45,8 +45,19 @@ button:focus-visible, #cena:focus-visible { outline: 3px solid var(--rubro); out
 .trilho { position: relative; height: 34px; background: var(--tinta); border-radius: 8px; overflow: hidden; }
 #alvo { position: absolute; inset: 0 auto 0 0; background: #6fc142; }
 #cursor { position: absolute; top: 0; bottom: 0; left: 0; width: 6px; margin-left: -3px; background: #fff; }
+.gesto { display: grid; gap: 11px; min-height: 109px; align-content: start; }
+.gesto button { touch-action: none; }
+.trilho .enche, .trilho .faixa { position: absolute; inset: 0 auto 0 0; width: 0; background: #ffc72e; }
+.trilho .faixa { background: #6fc142; }
+.trilho .faixa + .enche { background: #ffc72ecc; border-right: 5px solid #fff; }
+.pad { position: relative; height: 190px; background: var(--tinta); border-radius: 10px; }
+.esfera { position: absolute; width: 76px; height: 76px; margin: -38px 0 0 -38px; background: none; padding: 0; display: grid; }
+.esfera i { border-radius: 50%; border: 5px solid #fff; margin: 8px; }
+.esfera:active { transform: none; box-shadow: none !important; }
+#ataques-info b { font-weight: 400; display: block; font-size: 25px; }
+#ataques-info .perigo { color: #8d1232; }
 .grande { width: 100%; font-size: 28px; font-weight: 400; min-height: 64px; }
-#bater { background: var(--rubro); color: #fff; box-shadow: 0 4px 0 #7d1431; }
+#bater, .bater { background: var(--rubro); color: #fff; box-shadow: 0 4px 0 #7d1431; }
 dialog {
   margin: auto; border: 0; padding: 0; width: min(420px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: auto;
   border-radius: 14px; background: var(--tecla); color: var(--tinta);
@@ -107,6 +118,7 @@ details ul { padding: 0 14px 12px 30px; display: grid; gap: 7px; font-size: 21px
 .ataques small { font-size: 18px; line-height: 1.05; color: var(--fosco); }
 .muitos .opcao { min-height: 0; padding: 6px 6px 5px; }
 .muitos small { font-size: 17px; line-height: 1; }
+#ataques-extra { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
 #ataques-extra .opcao { min-height: 0; background: var(--sombra); box-shadow: 0 4px 0 #a56a10; }
 #ataques-extra .opcao small { color: var(--tinta); }
 .regioes { display: grid; gap: 22px; }
@@ -148,6 +160,8 @@ details ul { padding: 0 14px 12px 30px; display: grid; gap: 7px; font-size: 21px
 input { font: inherit; font-size: 26px; width: 100%; padding: 8px 10px; border: 3px solid var(--tinta); border-radius: 8px; background: #fff; color: inherit; user-select: text; -webkit-user-select: text; }
 .fatos { display: grid; grid-template-columns: auto auto; gap: 4px 12px; }
 .fatos dd { font-weight: 400; text-align: right; }
+.lutando { place-items: start center; } /* a cena não pode sair do lugar no meio de um gesto */
+.lutando .fala { min-height: 2.35em !important; }
 @media (max-height: 880px) { .aparelho { gap: 9px; } .acoes button { gap: 2px; padding-block: 5px 3px; } .acoes canvas { width: 30px; height: 30px; } .acoes.extras canvas { width: 26px; height: 26px; } .fala { min-height: 2.3em; } }
 @media (max-height: 800px) { .acoes canvas { width: 24px; height: 24px; } .aparelho { padding-block: 10px; gap: 7px; } }
-@media (max-height: 700px) { .aparelho { max-width: 340px; gap: 8px; } .acoes button { min-height: 0; padding: 4px 2px 3px; gap: 1px; font-size: 17px; } .acoes canvas { width: 22px; height: 22px; } .acoes.extras { margin-top: 6px; } .acoes.extras button { padding-block: 3px 2px; } .acoes.extras canvas { width: 22px; height: 22px; } .aparelho { max-width: 320px; } .acoes { gap: 7px 6px; } .fala { min-height: 1.2em; } .tempo { margin-top: -6px; font-size: 18px; } h1 { font-size: 30px; } #ficha { font-size: 18px; line-height: 1; } .mira { gap: 8px; } .ataques { gap: 7px; } .ataques .opcao { min-height: 0; padding: 6px; } .ataques b { font-size: 21px; } .ataques small, #ataques-info { font-size: 17px; } .medidores { margin-bottom: 8px; } .aparelho { padding-block: 10px; } }
+@media (max-height: 700px) { .aparelho { max-width: 340px; gap: 8px; } .acoes button { min-height: 0; padding: 4px 2px 3px; gap: 1px; font-size: 17px; } .acoes canvas { width: 22px; height: 22px; } .acoes.extras { margin-top: 6px; } .acoes.extras button { padding-block: 3px 2px; } .acoes.extras canvas { width: 22px; height: 22px; } .aparelho { max-width: 320px; } .acoes { gap: 7px 6px; } .fala { min-height: 1.2em; } .tempo { margin-top: -6px; font-size: 18px; } h1 { font-size: 30px; } #ficha { font-size: 18px; line-height: 1; } .mira { gap: 8px; } .ataques { gap: 7px; } .ataques .opcao { min-height: 0; padding: 6px; } .ataques b { font-size: 21px; } .ataques small, #ataques-info { font-size: 17px; } .medidores { margin-bottom: 8px; } .aparelho { padding-block: 10px; } #ataques-info b { font-size: 21px; } .muitos small span, #ataques-extra small { display: none; } .pad { height: 160px; } }
