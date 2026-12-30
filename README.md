@@ -13,7 +13,9 @@ O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cad
 ## Como se joga
 
 - **Ovo**: cada toque aquece. Quentinho ele choca em 5 minutos, frio em 9 ou 10, e o bebê é sorteado entre três. Os ovos ganhos na Aventura têm outros sorteios e três bebês a mais.
-- **Evolução**: dieta, vitórias, treinos e descuidos escolhem entre os caminhos. O mapa fica em Evoluções.
+- **Evolução**: dieta, vitórias, atributos, amizade e descuidos escolhem entre os caminhos. Evoluções mostra em que o pet pode virar e o que falta para cada forma. Nas formas raras os requisitos começam em segredo, e vitórias e treinos perfeitos dão pistas.
+- **Treinos**: quatro, um para cada atributo (Força, Defesa, Agilidade e Mente). A soma deles é o poder treinado, com limite por estágio.
+- **Amizade**: sobe com carinho e cuidado, cai com descuidos e abre evoluções.
 - **Cuidados**: barras zeradas por 20 minutos contam como descuido. O remédio pede 30 minutos de repouso.
 - **Vida**: bem cuidado, o pet é imortal. Só parte se você vir a doença e deixá-lo 48 horas acordado sem remédio, ou se passar mais de 7 dias sem abrir o jogo.
 - **Batalha**: quatro ataques, movidos a carga. Fogo vence planta, planta vence raio, raio vence água, água vence fogo; luz e sombra se ferem mais. Os tipos Guardião, Glitch e Fera formam outro triângulo.

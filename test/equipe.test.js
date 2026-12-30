@@ -7,7 +7,7 @@ const PD = globalThis.PD;
 
 const MIN = 60000, HORA = 60 * MIN, DIA = 24 * HORA;
 const T = new Date(2026, 0, 10, 9, 0).getTime(); // 9h da manhã
-const pet = (id, extra) => Object.assign(PD.novoPet(T), { id, fome: 4, animo: 4, variante: 'comum' }, extra);
+const pet = (id, extra) => PD.completar(Object.assign(PD.novoPet(T), { id, fome: 4, animo: 4, variante: 'comum' }, extra));
 // Jogo com "a" ativo e "b" guardado.
 function dupla(a, b, xa, xb) {
   const { pet: novo } = PD.chocarOutro(pet(b, xb), 'comum', T);
@@ -144,7 +144,7 @@ test('a previsão avisa a volta da expedição, e de madrugada espera a manhã',
 test('jogo da 5.0 ganha a equipe vazia sem perder nada, e o salvo cabe na nuvem', () => {
   const { equipe, feitos, cor, herdados, pais, descansaAte, ...velho } = pet('solarion', { versao: 4, moedas: 12, aliados: { lodaco: 2 } });
   const p = PD.migrar(structuredClone(velho), T);
-  assert.deepEqual([p.versao, p.id, p.moedas, p.aliados, p.equipe, p.feitos.viagens, p.cor], [6, 'solarion', 12, { lodaco: 2 }, [], 0, null]);
+  assert.deepEqual([p.versao, p.id, p.moedas, p.aliados, p.equipe, p.feitos.viagens, p.cor], [PD.VERSAO_SALVO, 'solarion', 12, { lodaco: 2 }, [], 0, null]);
   p.equipe = Array.from({ length: PD.EQUIPE.vagas }, () => structuredClone(dupla('gotim', 'solarion').equipe[0]));
   p.memorias = Array.from({ length: 30 }, () => ({ id: 'solarion', cor: PD.misturarCores(p, p), nome: 'x'.repeat(12), causa: 'despedida', quando: T }));
   assert.ok(JSON.stringify(PD.migrar(p, T)).length < 50000);

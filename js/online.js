@@ -54,6 +54,8 @@
     p.totalBatalhas++;
     if (venceu) { p.totalVitorias++; p.vitorias++; }
     p.animo = Math.max(0, Math.min(PD.MAX, p.animo + (venceu ? 1 : -1)));
+    if (venceu) PD.afeto(p, PD.AMIZADE.vitoria);
+    return venceu ? PD.buscarPista(p) : null;
   }
 
   // ---------- o que vem de outra pessoa ----------
@@ -67,7 +69,7 @@
     if (!q || !tem(PD.CRIATURAS, q.id)) return null;
     return { id: q.id, apelido: texto(q.nome, 12), ovo: tem(PD.OVOS, q.ovo) ? q.ovo : 'comum', variante: tem(PD.VARIANTES, q.variante) ? q.variante : 'comum', cor: cor(q.cor), poder: numero(q.poder, 0, 999), geracao: numero(q.geracao, 1, 9999) };
   }
-  const TETOS = { energia: () => PD.MAX_ENERGIA, fome: () => PD.MAX, animo: () => PD.MAX, coco: () => PD.MAX, heranca: () => PD.REGRAS.herancaMax, calor: () => PD.REGRAS.calorMax, poder: (q) => PD.ESTAGIOS[PD.CRIATURAS[q.id].estagio].tetoPoder ?? 0 };
+  const TETOS = { energia: () => PD.MAX_ENERGIA, fome: () => PD.MAX, animo: () => PD.MAX, coco: () => PD.MAX, heranca: () => PD.REGRAS.herancaMax, calor: () => PD.REGRAS.calorMax, amizade: () => PD.AMIZADE.max, mimos: () => PD.AMIZADE.mimos, poder: (q) => PD.ESTAGIOS[PD.CRIATURAS[q.id].estagio].tetoPoder ?? 0 };
   function limparPet(q, agora) {
     if (!q || !tem(PD.CRIATURAS, q.id)) return null;
     const limpo = { id: q.id, guardadoEm: agora };
@@ -76,14 +78,18 @@
       if (typeof v === 'number') limpo[k] = numero(q[k], 0, TETOS[k]?.(q) ?? 1e6, v);
       else if (typeof v === 'boolean') limpo[k] = q[k] === true;
     }
-    return Object.assign(limpo, {
+    limpo.poder = Math.floor(limpo.poder);
+    // Pet mandado por versão antiga vem sem estes: "completar" estima, como na atualização do jogo.
+    if (typeof q.amizade !== 'number') delete limpo.amizade;
+    limpo.atributos = Object.fromEntries(Object.keys(PD.ATRIBUTOS).map((a) => [a, Math.floor(numero(q.atributos?.[a], 0, 999))]));
+    return PD.completar(Object.assign(limpo, {
       ovo: tem(PD.OVOS, q.ovo) ? q.ovo : 'comum', variante: tem(PD.VARIANTES, q.variante) ? q.variante : 'comum',
       bebe: PD.CRIATURAS[q.bebe]?.estagio === 'bebe' ? q.bebe : 'gotim', apelido: texto(q.apelido, 12), cor: cor(q.cor), herdados: especies(q.herdados),
       pais: Array.isArray(q.pais) && q.pais.length === 2 ? q.pais.map((n) => texto(n, 12)) : null, geracao: numero(q.geracao, 1, 9999),
       nascidoEm: numero(q.nascidoEm, 0, agora, agora), descansaAte: numero(q.descansaAte, 0, agora + PD.EQUIPE.descansoFilhote * 3600000),
       ...(q.ovo === 'familia' && !(Array.isArray(q.pais) && q.pais.length === 2) && { pais: ['alguém', 'alguém'] }),
       relogio: agora, visto: agora, acordadoAte: 0, doente: false, sabe: false, minDoente: 0, minFatal: 0,
-    });
+    }));
   }
 
   // ---------- trocas ----------
