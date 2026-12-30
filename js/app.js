@@ -82,9 +82,9 @@
   const ACOES = [
     ['carne', 'Carne', () => comer('carne')], ['doce', 'Doce', () => comer('doce')],
     ['limpar', 'Limpar', () => agir(PD.limpar(pet), 'feliz', 'limpar')], ['remedio', 'Remédio', () => agir(PD.medicar(pet), 'feliz')],
-    ['treino', 'Treinar', iniciarTreino], ['aventura', 'Aventura', () => abrirAventura()],
+    ['treino', 'Treinar', abrirTreino], ['aventura', 'Aventura', () => abrirAventura()],
     ['missoes', 'Missões', () => abrirMissoes()], ['loja', 'Loja', abrirLoja],
-    ['mochila', 'Mochila', abrirMochila], ['album', 'Evoluções', () => abrirMapa()],
+    ['mochila', 'Mochila', abrirMochila], ['album', 'Evoluções', () => abrirProximas()],
     ['ficha', 'Ficha', abrirFicha], ['equipe', 'Equipe', () => abrirEquipe()],
     ['online', 'Online', () => abrirOnline()], ...(PD.aparelho.temPassos ? [['passos', 'Passos', () => abrirPassos()]] : []),
   ];
@@ -157,12 +157,14 @@
     $('moedas').setAttribute('aria-label', `${pet.moedas} moedas`);
     $('ficha').textContent = (pet.apelido || pet.id === 'ovo' ? c.nome : PD.ESTAGIOS[c.estagio].nome) + (pet.id === 'ovo' ? '' : ` · poder ${PD.poderTotal(pet)}`);
     medidor('m-calor', pet.calor, PD.REGRAS.calorMax);
-    for (const m of ['calor', 'fome', 'animo', 'energia']) $(`m-${m}`).parentElement.hidden = (m === 'calor') !== (pet.id === 'ovo');
+    for (const m of ['calor', 'fome', 'animo', 'energia', 'amizade']) $(`m-${m}`).parentElement.hidden = (m === 'calor') !== (pet.id === 'ovo');
     $('tempo').hidden = modo !== 'casa';
     $('tempo').textContent = relogios();
     medidor('m-fome', pet.fome, PD.MAX);
     medidor('m-animo', pet.animo, PD.MAX);
     medidor('m-energia', pet.energia, PD.MAX_ENERGIA);
+    medidor('m-amizade', Math.floor(pet.amizade / 20), 5);
+    $('m-amizade').setAttribute('aria-label', `${pet.amizade} de ${PD.AMIZADE.max}`);
     const vivo = pet.id !== 'ovo';
     botoes.carne.classList.toggle('pede', vivo && pet.fome === 0 && !pet.doente);
     botoes.doce.classList.toggle('pede', vivo && pet.animo === 0 && !pet.doente);
@@ -171,6 +173,7 @@
     botoes.missoes.classList.toggle('pede', PD.temPresente(pet, Date.now()));
     botoes.aventura.classList.toggle('pede', !pet.opcoes.tutorial.includes('aventura') && !['ovo', 'bebe'].includes(c.estagio));
     botoes.equipe.classList.toggle('pede', pet.equipe.some((g) => PD.jaVoltou(g, Date.now())) || (!pet.opcoes.tutorial.includes('equipe') && !['ovo', 'bebe'].includes(c.estagio)));
+    botoes.album.classList.toggle('pede', !pet.opcoes.tutorial.includes('proximas') && !!PD.ROTAS[pet.id] && vivo);
     botoes.online.classList.toggle('pede', pedeOnline());
     botoes.passos?.classList.toggle('pede', vivo && pet.energia <= 1 && pet.passos.saldo >= PD.PASSOS.porEnergia);
     botoes.ajustes.classList.toggle('pede', !!versaoNova || !!PD.nuvem.conta()?.expirou);
@@ -247,7 +250,7 @@
   // ---------- barra de mira ----------
   let mira = null;
   function abrirMira(texto, botao, alvo, largura, periodo, aoBater) {
-    $('painel').hidden = $('ataques').hidden = $('gesto').hidden = true; $('mira').hidden = false;
+    $('painel').hidden = $('ataques').hidden = $('gesto').hidden = $('reflexo').hidden = true; $('mira').hidden = false;
     $('mira-info').textContent = texto; $('bater').textContent = botao;
     Object.assign($('alvo').style, { left: `${(alvo - largura / 2) * 100}%`, width: `${largura * 100}%` });
     mira = { ini: performance.now(), periodo, alvo, largura, aoBater };
@@ -258,7 +261,7 @@
     gesto?.cancelar();
     document.body.classList.remove('lutando');
     gesto = null; mira = null; luta = null; treino = null; modo = 'casa';
-    $('painel').hidden = false; $('mira').hidden = $('ataques').hidden = $('gesto').hidden = true;
+    $('painel').hidden = false; $('mira').hidden = $('ataques').hidden = $('gesto').hidden = $('reflexo').hidden = true;
   }
   const posicao = (t) => { const f = ((t - mira.ini) / mira.periodo) % 2; return f < 1 ? f : 2 - f; };
   $('bater').onclick = () => {
@@ -269,33 +272,117 @@
     m.aoBater(Math.abs(pos - m.alvo), m.largura);
   };
 
-  function iniciarTreino() {
+  // ---------- treinos ----------
+  // Um por atributo, todos de três rodadas. Cada rodada termina em fimRodada, dizendo se acertou.
+  const TREINOS = { forca: rodadaForca, defesa: rodadaDefesa, agilidade: rodadaAgilidade, mente: rodadaMente };
+  function abrirTreino() {
     const pode = PD.podeLutar(pet);
     if (!pode.ok) return agir(pode);
-    modo = 'treino'; treino = { rodada: 0, acertos: 0 };
-    rodadaTreino();
+    const teto = PD.ESTAGIOS[PD.CRIATURAS[pet.id].estagio].tetoPoder, cheio = pet.poder >= teto;
+    abrir('Treinar', [
+      p(`Cada treino gasta 1 de energia (tem ${pet.energia}) e vale até 3 pontos.`),
+      p(cheio ? `O poder treinado chegou ao limite deste estágio: ${teto}. Treinar agora troca pontos: sobe um atributo e tira do maior dos outros.` : `Poder treinado: ${pet.poder} de ${teto} neste estágio.`),
+      ...Object.entries(PD.ATRIBUTOS).map(([id, a]) => acao(`${a.nome} ${pet.atributos[id]}: ${a.treino}`, pode, [a.como, ...pedidosDe(id)].join(' '), () => { $('janela').close(); iniciarTreino(id); })),
+      fechar('Agora não')], 'treino');
   }
-  function rodadaTreino() {
+  // Que evoluções ainda pedem mais deste atributo, entre os requisitos já conhecidos.
+  const pedidosDe = (id) => (PD.ROTAS[pet.id] ?? []).flatMap((rota) => PD.requisitosVisiveis(pet, pet.id, rota).filter((q) => q.id === id && !q.ok).map((q) => `${conhecido(rota[0])} pede ${q.meta}.`));
+
+  function iniciarTreino(tipo) {
+    modo = 'treino'; treino = { tipo, rodada: 0, acertos: 0 };
+    TREINOS[tipo]();
+  }
+  const rodadaDe = () => `${PD.ATRIBUTOS[treino.tipo].treino}: ${treino.rodada + 1} de 3.`;
+  function fimRodada(acertou, bom, ruim) {
+    if (acertou) treino.acertos++;
+    falar(acertou ? bom : ruim);
+    som(acertou ? 'golpe' : 'nao');
+    if (acertou) vibrar(40);
+  }
+  function seguirTreino() {
+    if (++treino.rodada < 3) return TREINOS[treino.tipo]();
+    const { acertos, tipo } = treino;
+    encerrarMira();
+    const r = PD.treinar(pet, tipo, acertos);
+    if (acertos === 3) r.msg += ' Treino perfeito: +3 moedas.';
+    if (r.pista) r.msg += ` ${textoPista(r.pista)}`;
+    agir(r, 'feliz');
+    const missao = contar('treino', ...(acertos === 3 ? ['mosca'] : []));
+    if (r.pista || missao) falar(`${r.msg} ${missao}`, 7000);
+    salvar();
+  }
+  const textoPista = ({ para, texto }) => `Pista: ${conhecido(para)} pede "${texto}".`;
+  const pausa = (dur, fim) => { anim = { tipo: 'pausa', ini: performance.now(), dur, fim }; };
+  // Botões que respondem no toque, sem esperar soltar o dedo.
+  function mostrarReflexo(info, lista) {
+    $('painel').hidden = $('mira').hidden = true; $('reflexo').hidden = false;
+    $('reflexo-info').textContent = info;
+    $('reflexo-botoes').replaceChildren(...lista.map(([conteudo, aoTocar, rotulo]) => {
+      const b = el('button', { type: 'button', className: 'grande' }, conteudo);
+      if (rotulo) b.ariaLabel = rotulo;
+      b.onpointerdown = (e) => { e.preventDefault(); aoTocar(); };
+      b.onclick = (e) => { if (!e.detail) aoTocar(); }; // teclado e leitor de tela
+      return b;
+    }));
+  }
+
+  function rodadaForca() {
     const n = treino.rodada;
-    abrirMira(`Treino: golpe ${n + 1} de 3. Pare no verde.`, 'Golpear!', 0.2 + Math.random() * 0.6, 0.24 - n * 0.04, 950 - n * 170, (erro, larg) => {
+    abrirMira(`${rodadaDe()} Pare no verde.`, 'Golpear!', 0.2 + Math.random() * 0.6, 0.24 - n * 0.04, 950 - n * 170, (erro, larg) => {
       const acertou = erro <= larg / 2 + 0.01;
-      if (acertou) treino.acertos++;
-      falar(acertou ? 'Acertou em cheio!' : 'Passou longe!');
-      som(acertou ? 'golpe' : 'nao');
-      if (acertou) vibrar(40);
-      anim = {
-        tipo: 'soco', acertou, ini: performance.now(), dur: 700, fim() {
-          if (++treino.rodada < 3) return rodadaTreino();
-          const { acertos } = treino;
-          encerrarMira();
-          const r = PD.treinar(pet, acertos);
-          if (acertos === 3) r.msg += ' Treino perfeito: +3 moedas.';
-          agir(r, 'feliz');
-          contar('treino', ...(acertos === 3 ? ['mosca'] : []));
-          salvar();
-        },
-      };
+      fimRodada(acertou, 'Acertou em cheio!', 'Passou longe!');
+      anim = { tipo: 'soco', acertou, ini: performance.now(), dur: 700, fim: seguirTreino };
     });
+  }
+
+  // A bola vem em uma de três alturas. Vale a primeira escolha.
+  function rodadaDefesa() {
+    const altura = Math.floor(Math.random() * 3), a = { tipo: 'bola', altura, escudo: -1, ini: performance.now() + 500 + Math.random() * 700, dur: 1250 - treino.rodada * 230 };
+    mostrarReflexo(`${rodadaDe()} De que altura ela vem?`, ['Alto', 'Meio', 'Baixo'].map((t, i) => [t, () => {
+      if (anim !== a || a.escudo >= 0 || performance.now() < a.ini) return; // antes de a bola aparecer não vale
+      a.escudo = i;
+      som('toque');
+    }]));
+    a.fim = () => { fimRodada(a.escudo === altura, 'Bloqueou!', a.escudo < 0 ? 'Não deu tempo!' : 'Altura errada!'); pausa(650, seguirTreino); };
+    anim = a;
+  }
+
+  // O obstáculo corre até o pet. Um pulo por rodada, que precisa estar no ar quando ele passa.
+  const PULO = 620;
+  function rodadaAgilidade() {
+    const a = { tipo: 'corrida', pulou: 0, ini: performance.now() + 500 + Math.random() * 900, dur: 1700 - treino.rodada * 300 };
+    mostrarReflexo(`${rodadaDe()} Pule na hora certa.`, [['Pular!', () => {
+      if (anim !== a || a.pulou || performance.now() < a.ini) return;
+      a.pulou = performance.now();
+      som('toque');
+    }]]);
+    a.fim = () => {
+      const passa = a.ini + a.dur * ENCONTRO, acertou = !!a.pulou && Math.abs(a.pulou + PULO / 2 - passa) < PULO * 0.36;
+      fimRodada(acertou, 'Que salto!', a.pulou ? 'Tropeçou!' : 'Nem saiu do chão!');
+      pausa(650, seguirTreino);
+    };
+    anim = a;
+  }
+
+  const FIGURAS = ['carne', 'bola', 'fruta', 'amuleto'], NOMES_FIGURAS = ['Carne', 'Bola', 'Fruta', 'Amuleto'], TEMPO_FIGURA = 750;
+  function rodadaMente() {
+    const ordem = Array.from({ length: 3 + treino.rodada }, () => Math.floor(Math.random() * FIGURAS.length));
+    let feitas = 0, vez = false;
+    mostrarReflexo(`${rodadaDe()} Guarde a ordem.`, FIGURAS.map((f, i) => [figurinha(f), () => {
+      if (!vez) return;
+      const certa = ordem[feitas] === i;
+      feitas++;
+      if (certa && feitas < ordem.length) { som('toque'); $('reflexo-info').textContent = `${rodadaDe()} Repita: ${feitas} de ${ordem.length}.`; return; }
+      vez = false;
+      fimRodada(certa, 'Memória de elefante!', `Errou. Era ${ordem.map((n) => NOMES_FIGURAS[n].toLowerCase()).join(', ')}.`);
+      pausa(certa ? 650 : 1900, seguirTreino);
+    }, NOMES_FIGURAS[i]]));
+    $('reflexo-botoes').classList.add('apagado');
+    anim = { tipo: 'ordem', ordem, ini: performance.now() + 500, dur: ordem.length * TEMPO_FIGURA, fim() {
+      vez = true;
+      $('reflexo-botoes').classList.remove('apagado');
+      $('reflexo-info').textContent = `${rodadaDe()} Agora repita.`;
+    } };
   }
 
   // "criar" monta a luta: livre ou da Aventura. "recusou" mostra por que não deu.
@@ -472,7 +559,7 @@
     if (b.online) return conferirLuta(b);
     const venceu = b.fim === 'vitoria', amigo = b.fim === 'aliado', rival = PD.CRIATURAS[b.rival.id].nome;
     som(venceu || amigo ? 'vitoria' : 'derrota');
-    falar(venceu ? `Vitória contra ${rival}! +${r.moedas} moedas.` : amigo ? `${rival} virou seu aliado!` : 'Perdeu desta vez. Treine e tente de novo.', 5000);
+    falar(venceu ? `Vitória contra ${rival}! +${r.moedas} moedas.${r.pista ? ` ${textoPista(r.pista)}` : ''}` : amigo ? `${rival} virou seu aliado!` : 'Perdeu desta vez. Treine e tente de novo.', 5000);
     const missao = contar('batalha', ...(venceu ? ['vitoria'] : []), ...(b.onde && (venceu || amigo) ? ['aventura'] : []));
     tratar(r.eventos);
     salvar(); pintarPainel();
@@ -496,6 +583,7 @@
       if (pet.doente) partes.push(p(`${nome()} ficou doente e precisa de remédio.`));
       else partes.push(p('Treinar, usar um amuleto ou levar um aliado ajuda.'));
     }
+    if (r.pista) partes.push(p(textoPista(r.pista)));
     if (missao) partes.push(p(missao));
     if (pet.energia && !pet.doente) partes.push(opcao(`${b.explorar || reg.vencida ? 'Explorar' : b.fim === 'derrota' ? 'Tentar de novo' : reg.noChefe ? 'Enfrentar o chefe' : 'Próximo rival'} (energia ${pet.energia})`, () => lutar(() => PD.novaAventura(pet, b.onde, reg.vencida), (msg) => abrirRegiao(b.onde, msg))));
     partes.push(opcao('Ver a região', () => abrirRegiao(b.onde)), fechar('Voltar para casa'));
@@ -524,7 +612,7 @@
     return c;
   }
   const conhecido = (id) => (pet.dex.includes(id) ? PD.CRIATURAS[id].nome : `??? de ${PD.ELEMENTOS[PD.CRIATURAS[id].elemento].nome}`);
-  const condicoes = (rota) => PD.requisitos(rota).map((q) => q.texto).join(', ') || 'Caminho padrão';
+  const condicoes = (de, rota) => PD.requisitosVisiveis(pet, de, rota).map((q) => q.texto).join(', ') || 'Caminho padrão';
 
   // Constelação: um estágio por fileira, uma linha para cada rota.
   const LARG = 66, ALT = 100;
@@ -561,8 +649,8 @@
   }
   function abrirMapa(id = pet.id) {
     const c = PD.CRIATURAS[id], visto = pet.dex.includes(id), rolagem = document.querySelector('.mapa')?.scrollLeft;
-    const vem = Object.entries(PD.ROTAS).flatMap(([de, rotas]) => rotas.filter(([para]) => para === id).map((rota) => [de, rota]));
-    const lista = (itens) => el('ul', { className: 'rotas' }, ...itens.map(([quem, rota]) => el('li', {}, el('b', {}, conhecido(quem)), condicoes(rota))));
+    const vem = Object.entries(PD.ROTAS).flatMap(([de, rotas]) => rotas.filter(([para]) => para === id).map((rota) => [de, de, rota]));
+    const lista = (itens) => el('ul', { className: 'rotas' }, ...itens.map(([quem, de, rota]) => el('li', {}, el('b', {}, conhecido(quem)), condicoes(de, rota))));
     const cores = Object.keys(PD.VARIANTES).filter((v) => v !== 'comum' && pet.dexVariantes.includes(`${id}:${v}`));
     const partes = [
       p('Toque em uma criatura para ver os caminhos. Brancas chegam até ela, amarelas saem dela.'),
@@ -574,11 +662,49 @@
     if (PD.FUSOES[id]) partes.push(el('h3', {}, 'Como chegar'), p('Fusão de dois pets Supremos ou Lendários, na Equipe:'),
       el('ul', { className: 'rotas' }, ...PD.FUSOES[id].map((par) => el('li', {}, par.map((e) => PD.ELEMENTOS[e].nome).join(' + ')))));
     if (vem.length) partes.push(el('h3', {}, 'Como chegar'), lista(vem));
-    if (PD.ROTAS[id]) partes.push(el('h3', {}, 'Evolui para'), lista(PD.ROTAS[id].map((rota) => [rota[0], rota])));
+    if (PD.ROTAS[id]) partes.push(el('h3', {}, 'Evolui para'), lista(PD.ROTAS[id].map((rota) => [rota[0], id, rota])));
+    if (PD.ROTAS[pet.id] && pet.id !== 'ovo') partes.push(opcao(`Próximas evoluções de ${nome()}`, () => abrirProximas()));
     partes.push(opcao(`Memorial (${pet.memorias.length})`, abrirMemorial), fechar('Fechar'));
     abrir(`Evoluções: ${pet.dex.length} de ${Object.keys(PD.CRIATURAS).length}`, partes, 'mapa');
     const rolo = document.querySelector('.mapa');
     rolo.scrollLeft = rolagem ?? rolo.dataset.x - rolo.clientWidth / 2;
+  }
+
+  // Barra com quanto falta. Sem "meta", só o texto.
+  function linhaRequisito(q) {
+    if (q.oculto) return el('div', { className: 'req oculto' }, el('span', {}, '???'), el('small', {}, 'ainda em segredo'));
+    const conta = q.meta === undefined ? q.nota ?? '' : q.ok ? `tem ${q.feito}` : `${q.feito} de ${q.meta}`;
+    const e = el('div', { className: q.ok ? 'req ok' : 'req falta' }, el('span', {}, q.texto), el('small', {}, conta));
+    if (q.meta) e.append(progresso(q.feito, q.meta));
+    return e;
+  }
+  function progresso(feito, meta) {
+    const i = el('i', { className: 'progresso' }, el('b', {}));
+    i.firstChild.style.width = `${Math.min(1, feito / meta) * 100}%`;
+    return i;
+  }
+  function abrirProximas() {
+    const rotas = PD.ROTAS[pet.id], c = PD.CRIATURAS[pet.id], mapa = opcao('Ver o mapa inteiro', () => abrirMapa()), partes = [];
+    if (pet.id === 'ovo') return abrirMapa();
+    if (rotas && !pet.opcoes.tutorial.includes('proximas')) {
+      pet.opcoes.tutorial.push('proximas');
+      salvar(false);
+      partes.push(p('Aqui aparece tudo em que ele pode virar e o que falta para cada forma. Atributos sobem em Treinar, e a amizade, com carinho e cuidado.'));
+    }
+    if (!rotas) partes.push(p(`${nome()} está na forma final.`));
+    else {
+      const t = PD.tempos(pet).evolui, certa = PD.rotaAtual(pet), segredo = PD.temSegredo(pet).length, falta = PD.PISTA - pet.contaPista;
+      partes.push(p(t ? `Pode evoluir em ${duracao(t)}. Vale o primeiro caminho com tudo cumprido.` : certa ? 'Está pronto para evoluir!' : 'Já tem idade. Evolui assim que cumprir um dos caminhos.'));
+      partes.push(...rotas.map((rota) => {
+        const [id, , rara] = rota, n = PD.CRIATURAS[id], reqs = PD.requisitosVisiveis(pet, pet.id, rota);
+        return el('section', { className: rota === certa ? 'caminho certa' : 'caminho' },
+          el('div', { className: 'detalhe' }, retrato(id, pet.dex.includes(id)), el('div', {}, el('h3', {}, conhecido(id)), p(`${PD.ESTAGIOS[n.estagio].nome}${pet.dex.includes(id) ? ` de ${PD.ELEMENTOS[n.elemento].nome}` : ''}${rara ? ', forma rara' : ''}`), ...(rota === certa ? [el('p', { className: 'agora' }, t ? 'Se fosse hoje, seria esta' : 'É a próxima')] : []))),
+          ...(reqs.length ? reqs.map(linhaRequisito) : [p('Caminho padrão: acontece se nenhum outro for cumprido.')]));
+      }));
+      if (segredo) partes.push(p(`Formas raras guardam segredo. Mais ${plural(falta, 'vitória')} ou ${falta === 1 ? 'treino perfeito' : 'treinos perfeitos'} e você descobre um requisito.`));
+    }
+    if (['supremo', 'lendario'].includes(c.estagio)) partes.push(p('Ele também pode se fundir com outro Supremo ou Lendário, na Equipe.'));
+    abrir(rotas ? 'Próximas evoluções' : 'Evoluções', [...partes, mapa, fechar('Fechar')], 'proximas');
   }
 
   function abrirMemorial() {
@@ -612,13 +738,9 @@
         ['Energia cheia em', t.energiaCheia ? duracao(t.energiaCheia) : 'já está'],
         ['Descuidos neste estágio', pet.erros],
       ]));
-      if (PD.ROTAS[pet.id]) {
-        const rota = PD.rotaAtual(pet);
-        partes.push(el('h3', {}, 'Próxima evolução'),
-          p(t.evolui ? `Pode evoluir em ${duracao(t.evolui)}. ${rota ? 'Vale o primeiro caminho com tudo cumprido.' : 'Cumpra um dos caminhos.'}` : 'Já tem idade. Evolui assim que cumprir um dos caminhos.'),
-          el('ul', { className: 'rotas' }, ...PD.ROTAS[pet.id].map((r) => el('li', { className: r === rota ? 'certa' : '' }, el('b', {}, conhecido(r[0])),
-            ...(Object.keys(r[1]).length ? PD.requisitos(r, pet).map((q) => el('span', { className: q.ok ? 'ok' : 'falta' }, q.texto + (q.feito === null ? '' : ` (${q.feito})`))) : ['Caminho padrão'])))));
-      } else partes.push(p('Está na forma final.'));
+      partes.push(el('h3', {}, `Amizade: ${PD.nivelAmizade(pet)}`), el('div', { className: 'caminho' }, linhaRequisito({ texto: 'Amizade', feito: pet.amizade, meta: PD.AMIZADE.max })),
+        el('h3', {}, 'Atributos'), el('div', { className: 'caminho' }, ...Object.entries(PD.ATRIBUTOS).map(([id, a]) => linhaRequisito({ texto: a.nome, feito: pet.atributos[id], meta: PD.ESTAGIOS[c.estagio].tetoPoder || undefined, nota: '0' }))));
+      partes.push(opcao(PD.ROTAS[pet.id] ? 'Próximas evoluções' : 'Ver evoluções', () => abrirProximas()));
       const herdados = PD.ataques(pet.id, pet.herdados).filter((a) => a.de).map((a) => a.nome);
       partes.push(el('h3', {}, 'Quem é'), fatos([
         ['Espécie', c.nome], ['Elemento', PD.ELEMENTOS[c.elemento].nome], ['Tipo', PD.TIPOS[c.tipo].nome], ['Variante', PD.VARIANTES[pet.variante].nome],
@@ -878,7 +1000,7 @@
   // ---------- guia ----------
   const BT = PD.BATALHA;
   function abrirGuia() {
-    const R = PD.REGRAS, E = PD.ESTAGIOS, AV = PD.AVENTURA, EQ = PD.EQUIPE, d = duracao, pct = (n) => `${Math.round(n * 100)}%`;
+    const R = PD.REGRAS, E = PD.ESTAGIOS, AV = PD.AVENTURA, EQ = PD.EQUIPE, AM = PD.AMIZADE, d = duracao, pct = (n) => `${Math.round(n * 100)}%`;
     const tempo = (id) => (E[id].dura === Infinity ? 'forma final' : d(E[id].dura));
     const cadeia = (tab, ids) => ids.map((id) => `${tab[id].nome} vence ${tab[tab[id].vence].nome}`).join(', ');
     const topico = (titulo, ...linhas) => el('details', { name: 'guia' }, el('summary', {}, titulo), el('ul', {}, ...linhas.map((l) => el('li', {}, l))));
@@ -914,8 +1036,19 @@
       topico('Evoluções',
         `Idade mínima: Bebê ${tempo('bebe')}, Novato ${tempo('novato')}, Campeão ${tempo('campeao')}, Supremo ${tempo('supremo')}. Lendário é a forma final, fora a fusão.`,
         'Bebê e Novato sempre evoluem. Campeão e Supremo esperam até cumprir um caminho.',
-        'Dieta, vitórias, treinos e descuidos escolhem o caminho e recomeçam do zero a cada estágio.',
-        'A Ficha mostra o que falta. Evoluções mostra o mapa inteiro.'),
+        'Dieta, vitórias e descuidos recomeçam do zero a cada estágio. Atributos e amizade continuam com ele.',
+        'Evoluções mostra o que falta para cada próxima forma e, no mapa, todas as outras.',
+        `Formas raras começam com os requisitos em segredo. A cada ${PD.PISTA} vitórias ou treinos perfeitos você descobre um, e ele fica descoberto para os próximos pets.`),
+      topico('Treinos e atributos',
+        ...Object.values(PD.ATRIBUTOS).map((a) => `${a.nome}, ${a.treino}: ${a.como.toLowerCase()}`),
+        'São três rodadas, e cada acerto vale 1 ponto. A soma dos quatro atributos é o poder treinado. Vencer uma batalha dá mais 1 ao atributo mais baixo.',
+        `O poder treinado tem limite por estágio: ${['novato', 'campeao', 'supremo', 'lendario', 'fusao'].map((id) => `${E[id].nome} ${E[id].tetoPoder}`).join(', ')}.`,
+        'No limite, treinar troca pontos: sobe um atributo e tira do maior dos outros. Assim dá para corrigir o caminho.'),
+      topico('Amizade',
+        `Vai de 0 a ${AM.max} e não recomeça quando ele evolui: ${AM.niveis.join(', ')}.`,
+        `Carinho, tocando nele, vale ${AM.carinho}. Contam ${AM.mimos} seguidos, e volta um a cada ${AM.minMimo} minutos.`,
+        `Também sobe com carne na hora da fome (+${AM.comida}), limpeza (+${AM.limpar}), remédio (+${AM.remedio}), vitória (+${AM.vitoria}), treino perfeito (+${AM.treinoPerfeito}) e bola (+${AM.bola}).`,
+        `Cada descuido tira ${AM.descuido}, e acordá-lo tira ${AM.acordar}.`),
       topico('Batalha e ataques',
         ...PD.ataques('solarion').map((a) => `${['Investida', 'Golpe próprio', 'Técnica do elemento', 'Golpe final'][['rapido', 'especial', 'tecnica', 'final'].indexOf(a.id)]}: ${a.custo ? `gasta ${a.custo} de carga` : 'grátis, rende 1 de carga'}${{ tecnica: ', a partir de Campeão', final: ', a partir de Supremo' }[a.id] ?? ''}. ${a.id === 'tecnica' ? 'Cada elemento tem um efeito.' : a.id === 'rapido' ? 'Não usa o elemento.' : a.desc}`),
         `O rival mostra antes o que vai fazer. Em guarda, só ${BT.guarda * 100}% do dano passa, menos o da técnica, que atravessa.`,
@@ -923,6 +1056,7 @@
         `Ritmo: cada golpe diferente do anterior soma ${Math.round(BT.ritmo * 100)}% de força, até ${Math.round(BT.ritmo * BT.ritmoMax * 100)}%. Repetir zera. Guarda não conta.`,
         `Na vez dele, toque quando o golpe chegar: a defesa tira até ${BT.defesa * 100}% do dano.`,
         'Golpe ou defesa quase perfeitos rendem 1 de carga extra.',
+        'O atributo mais treinado aparece na luta: Força nos golpes comuns, Mente na técnica e no golpe final, Defesa no dano que ele leva e Agilidade no tempo para se defender.',
         ...Object.values(PD.ELEMENTOS).filter((e) => e.tecnica).map((e) => `${e.nome}, ${e.tecnica}: ${PD.EFEITOS[e.efeito]}`)),
       topico('Aventura',
         `São ${Object.keys(PD.REGIOES).length} regiões. Em cada uma, vença os rivais da trilha e depois o chefe para abrir a próxima. Perder não faz voltar atrás.`,
@@ -958,7 +1092,7 @@
       topico('Fusão',
         'Dois pets Supremos ou Lendários de elementos diferentes viram uma forma exclusiva, que não existe de outro jeito. Não dá para desfazer.',
         ...Object.entries(PD.FUSOES).map(([id, pares]) => `${conhecido(id)}: ${pares.map((par) => par.map((x) => PD.ELEMENTOS[x].nome).join(' + ')).join(', ou ')}.`),
-        'O poder treinado é o do mais forte mais um terço do outro. Fica a maior herança, a variante mais rara e o golpe próprio de cada um.'),
+        'O poder treinado é o do mais forte mais um terço do outro, dividido como os atributos dos dois somados. Fica a maior amizade, a maior herança, a variante mais rara e o golpe próprio de cada um.'),
       topico('Online e amigos',
         'Precisa da conta e de um apelido. O e-mail e o nome do Google nunca aparecem para os outros.',
         `Adicione amigos pelo código de cada um. Cabem ${PD.ONLINE.amigos}.`,
@@ -1399,7 +1533,7 @@
     }
     if (!r.ok) return abrir('A luta não valeu', [p(r.msg), fechar('Fechar')], 'conferir');
     const venceu = r.fim === 'vitoria', rival = b.rival.nome || PD.CRIATURAS[b.rival.id].nome;
-    PD.fimOnline(pet, venceu);
+    const pista = PD.fimOnline(pet, venceu);
     const missao = contar('batalha', ...(venceu ? ['vitoria'] : []));
     som(venceu ? 'vitoria' : 'derrota');
     salvar();
@@ -1408,6 +1542,7 @@
     const amigo = !b.torneio && social?.amigos.find((a) => a.apelido === b.quem), partes = [p(venceu ? `Venceu ${rival}${b.quem ? `, de ${b.quem}` : ''}.` : `${rival} venceu desta vez.`)];
     if (b.torneio) partes.push(p(r.vale ? `+${plural(r.pontos, 'ponto')} no torneio.` : 'A semana virou durante a luta, então ela não deu pontos.'));
     else if (venceu) partes.push(p(r.vale ? `+${PD.ONLINE.premioAmigo} moedas!` : 'O prêmio de hoje contra este amigo você já ganhou.'));
+    if (pista) partes.push(p(textoPista(pista)));
     if (missao) partes.push(p(missao));
     partes.push(b.torneio ? opcao('Voltar ao torneio', () => abrirTorneio()) : opcao('Voltar', () => (amigo ? abrirAmigo(amigo.codigo) : abrirOnline())), fechar('Voltar para casa'));
     novidades = novidades.filter((c) => c.tipo !== 'premio'); // já foi contado aqui
@@ -1471,9 +1606,9 @@
     ovo: () => ['Bem-vindo!', [p('Este ovo é seu. Toque nele de vez em quando para mantê-lo quentinho: em uns 5 minutos ele choca, e o bebê é surpresa.'),
       p('O tempo passa mesmo com o jogo fechado.'), fechar('Vamos lá'), ...(PD.aparelho.temGoogle && !PD.nuvem.conta() ? [opcao('Já tenho uma conta', entrarGoogle)] : [])]],
     bebe: () => [`Cuide de ${nome()}`, [p('Carne enche a fome e doce melhora o ânimo. Limpe a sujeira quando ela juntar. Barra vazia por muito tempo conta como descuido e muda a evolução.'),
-      p('Como bebê ele tem fome depressa, mas em 10 minutos já evolui. O que ele mais comer ajuda a escolher a próxima forma.'), p('Todo dia tem um presente e três missões em Missões. O botão "?" explica o resto.'), fechar('Entendi')]],
-    novato: () => ['Hora de treinar e lutar', [p('Agora ele pode treinar, para ganhar poder, e batalhar, para ganhar moedas. Cada um gasta 1 de energia, que volta com o tempo.'),
-      p('Na batalha, golpes gastam carga e o elemento faz diferença. Em Ficha você vê o que falta para cada evolução. As lutas ficam em Aventura.'), fechar('Entendi')]],
+      p('Como bebê ele tem fome depressa, mas em 10 minutos já evolui. O que ele mais comer ajuda a escolher a próxima forma. Faça carinho tocando nele: a amizade abre evoluções.'), p('Todo dia tem um presente e três missões em Missões. O botão "?" explica o resto.'), fechar('Entendi')]],
+    novato: () => ['Hora de treinar e lutar', [p('Agora ele pode treinar um dos quatro atributos e batalhar, para ganhar moedas. Cada um gasta 1 de energia, que volta com o tempo.'),
+      p('Na batalha, golpes gastam carga e o elemento faz diferença. Em Evoluções você vê o que falta para cada próxima forma. As lutas ficam em Aventura.'), fechar('Entendi')]],
   };
   function mostrarTutorial() {
     const { estagio } = PD.CRIATURAS[pet.id], passo = TUTORIAL[estagio] ? estagio : 'novato', vistos = pet.opcoes.tutorial;
@@ -1729,7 +1864,12 @@
     depois?.();
     ctx.restore();
   }
+  // Alturas da bola e do escudo; onde fica o pet na corrida e em que parte do trajeto o obstáculo o alcança.
+  const ALTURAS = [66, 84, 102], CORREDOR = 84, ENCONTRO = (CORREDOR + T / 2 + 14) / (L + 28);
   function cenaTreino(t) {
+    if (treino.tipo === 'defesa') return cenaDefesa(t);
+    if (treino.tipo === 'agilidade') return cenaCorrida(t);
+    if (treino.tipo === 'mente') return cenaMente(t);
     const f = anim?.tipo === 'soco' ? (t - anim.ini) / anim.dur : 0;
     const avanco = f ? Math.sin(Math.min(1, f) * Math.PI) * 24 : 0;
     const balanca = f > 0.4 && anim.acertou ? Math.round(Math.sin(t / 40) * 3) : 0;
@@ -1737,6 +1877,36 @@
     ret(33 + balanca, 68, 14, 14, '#d93a34'); ret(36 + balanca, 71, 8, 8, '#fff'); ret(38 + balanca, 73, 4, 4, '#d93a34');
     sombra(pet.id, 78 - avanco);
     figura(pet.id, f ? 'aberta' : 'normal', 78 - avanco, CHAO - T + 1 - (Math.floor(t / 400) % 2), false);
+  }
+  const parte = (tipo, t) => (anim?.tipo === tipo ? (t - anim.ini) / anim.dur : -1); // negativo: ainda não começou
+  function cenaDefesa(t) {
+    const f = parte('bola', t), pulo = Math.floor(t / 400) % 2;
+    sombra(pet.id, 92);
+    figura(pet.id, f > 0 && anim.escudo >= 0 ? 'aberta' : 'normal', 92, CHAO - T + 1 - pulo, false);
+    if (f < 0) return;
+    const y = ALTURAS[anim.altura], a = -10 + f * 96;
+    if (anim.escudo >= 0) { const e = ALTURAS[anim.escudo]; ret(84, e - 9, 7, 18, '#1d1633'); ret(85, e - 8, 5, 16, '#5fc9ea'); ret(85, e - 8, 2, 16, '#fff'); }
+    ret(a - 5, y - 3, 10, 6, '#1d1633'); ret(a - 3, y - 5, 6, 10, '#1d1633'); ret(a - 4, y - 2, 8, 4, '#d93a34'); ret(a - 2, y - 4, 4, 8, '#d93a34'); ret(a - 2, y - 3, 2, 2, '#fff');
+  }
+  function cenaCorrida(t) {
+    const f = parte('corrida', t), ar = f >= 0 && anim.pulou ? (t - anim.pulou) / PULO : 1;
+    const alto = ar < 1 ? Math.round(Math.sin(ar * Math.PI) * 34) : Math.floor(t / 120) % 2 * 2;
+    for (let i = 0; i < 6; i++) ret((i * 31 + (calmo ? 0 : Math.floor(t / 14))) % (L + 12) - 12, 98 + (i * 7) % 18, 10, 1, '#1d163333'); // o chão passa correndo
+    sombra(pet.id, CORREDOR);
+    figura(pet.id, ar < 1 ? 'aberta' : 'normal', CORREDOR, CHAO - T + 1 - alto, false);
+    if (f < 0) return;
+    const a = -14 + f * (L + 28);
+    ret(a - 6, CHAO - 11, 12, 13, '#1d1633'); ret(a - 5, CHAO - 10, 10, 11, '#9a6238'); ret(a - 5, CHAO - 10, 10, 3, '#c98a55'); ret(a - 1, CHAO - 7, 2, 8, '#603726');
+  }
+  function cenaMente(t) {
+    const f = parte('ordem', t), larg = 40, a = 14, b = 14;
+    sombra(pet.id, 78);
+    figura(pet.id, 'normal', 78, CHAO - T + 1 - Math.floor(t / 400) % 2, false);
+    ret(a + 2, b, larg - 4, larg, '#1d1633'); ret(a, b + 2, larg, larg - 4, '#1d1633'); ret(a + 3, b + 1, larg - 6, larg - 2, '#fff'); ret(a + 1, b + 3, larg - 2, larg - 6, '#fff');
+    ret(a + larg + 3, b + larg - 2, 7, 7, '#1d1633'); ret(a + larg + 4, b + larg - 1, 5, 5, '#fff'); ret(a + larg + 13, b + larg + 6, 5, 5, '#1d1633'); ret(a + larg + 14, b + larg + 7, 3, 3, '#fff');
+    if (f < 0 || f >= 1) { for (let i = 0; i < 3; i++) ret(a + 10 + i * 8, b + 18, 4, 4, '#1d1633'); return; }
+    const passo = f * anim.ordem.length;
+    if (passo % 1 < 0.78) ctx.drawImage(IMG[FIGURAS[anim.ordem[Math.floor(passo)]]], a + 8, b + 8, 24, 24); // some entre uma e outra, para repetidas aparecerem
   }
   function cenaCasa(t) {
     cocos();
@@ -1799,7 +1969,8 @@
       som('toque'); vibrar(20);
       salvar(); pintarPainel();
     } else if (!PD.dormindo(pet, Date.now())) {
-      falar(pet.doente ? `${nome()} geme baixinho.` : `${nome()} gostou do carinho!`);
+      const { contou } = PD.acariciar(pet);
+      falar(pet.doente ? `${nome()} geme baixinho.` : contou ? `${nome()} gostou do carinho! Amizade +${PD.AMIZADE.carinho}.` : `${nome()} já está cheio de mimo. Volte daqui a pouco.`);
       if (!pet.doente) { som('feliz'); vibrar(30); coracao = performance.now(); contar('carinho'); salvar(); pintarPainel(); }
     }
   };

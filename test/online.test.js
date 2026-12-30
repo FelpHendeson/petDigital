@@ -5,13 +5,13 @@ const PD = globalThis.PD;
 // Um turno inteiro: o nosso golpe e, se o rival revidar, a defesa.
 const turno = (p, b, qual, precisao, rng, defesa = 0) => { const r = PD.golpear(p, b, qual, precisao, rng); return r.espera ? PD.defender(p, b, defesa, rng) : r; };
 const T = new Date(2026, 0, 10, 9, 0).getTime();
-const pet = (id, extra) => Object.assign(PD.novoPet(T), { id, fome: 4, animo: 4, energia: 0, variante: 'comum', dex: ['ovo', id] }, extra);
+const pet = (id, extra) => PD.completar(Object.assign(PD.novoPet(T), { id, fome: 4, animo: 4, energia: 0, variante: 'comum', dex: ['ovo', id] }, extra));
 
 test('jogo da 6.0 ganha correio, envios e passos sem perder nada', () => {
   const p = pet('raiozil', { versao: 5, moedas: 91, feitos: { viagens: 3, fusoes: 0, filhotes: 0 } });
   for (const k of ['correio', 'envios', 'passos']) delete p[k];
   const m = PD.migrar(structuredClone(p), T);
-  assert.deepEqual([m.versao, m.moedas, m.feitos.viagens, m.feitos.trofeus, m.correio.seq, m.envios, m.passos], [6, 91, 3, 0, 0, [], { saldo: 0, total: 0, dias: {} }]);
+  assert.deepEqual([m.versao, m.moedas, m.feitos.viagens, m.feitos.trofeus, m.correio.seq, m.envios, m.passos], [PD.VERSAO_SALVO, 91, 3, 0, 0, [], { saldo: 0, total: 0, dias: {} }]);
   assert.deepEqual(PD.renascer({ ...m, passos: { saldo: 700, total: 900, dias: {} } }, T).passos.saldo, 700, 'os passos são do jogador');
 });
 
@@ -39,6 +39,8 @@ test('o que vem de fora é conferido antes de entrar no jogo', () => {
   assert.equal(PD.limparRetrato({ id: '__proto__' }), null);
   const { pet: g } = PD.limparPacote({ tipo: 'pet', pet: { id: 'raiozil', poder: 9999, heranca: 1e9, energia: -3, fome: 'x', apelido: 'nome comprido demais', cor: [1, 2], herdados: ['falso', 'gotim', 'gotim'], ovo: 'familia', doente: true, moedas: 1e6, viagem: {}, nascidoEm: T * 2, descansaAte: T * 2 } }, T);
   assert.deepEqual([g.poder, g.heranca, g.energia, g.fome, g.apelido.length, g.cor, g.herdados, g.doente, g.nascidoEm], [60, 40, 0, 2, 12, null, ['gotim'], false, T]);
+  assert.equal(Object.values(g.atributos).reduce((a, b) => a + b, 0), 60);
+  assert.equal(PD.limparPacote({ tipo: 'pet', pet: { id: 'raiozil', poder: 5.5, atributos: { forca: 1e9, defesa: 'x' }, amizade: 900 } }, T).pet.amizade, 100);
   assert.ok(!('moedas' in g) && !('viagem' in g) && g.pais.length === 2 && g.descansaAte <= T + 24 * 3600000);
 });
 

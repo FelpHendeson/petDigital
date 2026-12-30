@@ -73,9 +73,10 @@
     for (const q of [g, p]) PD.lembrar(pet, q, 'fusão', agora);
     Object.assign(pet, {
       id, variante: maisRara(p.variante, g.variante), cor: null, herdados: [p.id, g.id], pais: [PD.nomeDe(p), PD.nomeDe(g)], apelido: '',
-      poder: poderDaFusao(p, g), heranca: Math.max(p.heranca, g.heranca), geracao: Math.max(p.geracao, g.geracao),
+      poder: poderDaFusao(p, g), atributos: PD.distribuir(poderDaFusao(p, g), Object.fromEntries(Object.keys(PD.ATRIBUTOS).map((a) => [a, p.atributos[a] + g.atributos[a]]))), amizade: Math.max(p.amizade, g.amizade),
+      heranca: Math.max(p.heranca, g.heranca), geracao: Math.max(p.geracao, g.geracao),
       totalVitorias: somar('totalVitorias'), totalBatalhas: somar('totalBatalhas'), treinos: somar('treinos'), nascidoEm: agora,
-      idade: 0, erros: 0, vitorias: 0, carne: 0, doce: 0, treinosFase: 0, recupera: 0, descansaAte: 0,
+      idade: 0, erros: 0, vitorias: 0, carne: 0, doce: 0, recupera: 0, descansaAte: 0,
       fome: PD.MAX, animo: PD.MAX, energia: PD.MAX_ENERGIA, cFome: 0, cAnimo: 0, minFome: 0, minTriste: 0,
     });
     pet.feitos.fusoes++;

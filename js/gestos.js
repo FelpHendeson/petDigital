@@ -88,7 +88,7 @@
       b.onpointerdown = apertar; b.onpointerup = b.onpointercancel = soltar;
       b.onkeydown = (e) => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) apertar(e); };
       b.onkeyup = (e) => { if (e.key === ' ' || e.key === 'Enter') soltar(); };
-      return { info: 'Segure para juntar força e solte no verde.', foco: b, parar: () => parar?.() };
+      return { info: 'Segure e solte no verde!', foco: b, parar: () => parar?.() };
     },
   };
 

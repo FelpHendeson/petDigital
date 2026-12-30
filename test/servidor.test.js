@@ -45,7 +45,7 @@ test('servidor', { skip: !URL_PG && 'sem PG_TESTE' }, async (t) => {
   for (const m of migracoes) admin(m);
 
   const T = Date.now();
-  const pet = (id, extra) => Object.assign(PD.novoPet(T), { id, variante: 'comum', dex: ['ovo', id] }, extra);
+  const pet = (id, extra) => PD.completar(Object.assign(PD.novoPet(T), { id, variante: 'comum', dex: ['ovo', id] }, extra));
   const salvar = (quem, p) => admin(`insert into public.salvamentos (conta, pet) values ('${ID[quem]}', ${lit(p)}) on conflict (conta) do update set pet = excluded.pet;`);
   const estado = (quem, p) => rpc(quem, 'online_estado', p?.correio.de || null, p?.correio.seq ?? 0);
   const receber = (quem, p) => { const e = estado(quem, p); return PD.abrirCorreio(p, e.perfil.id, e.correio, T); };

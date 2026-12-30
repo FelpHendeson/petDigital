@@ -13,10 +13,12 @@ O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cad
 ## Como se joga
 
 - **Ovo**: cada toque aquece. Quentinho ele choca em 5 minutos, frio em 9 ou 10, e o bebê é sorteado entre três. Os ovos ganhos na Aventura têm outros sorteios e três bebês a mais.
-- **Evolução**: dieta, vitórias, treinos e descuidos escolhem entre os caminhos. O mapa fica em Evoluções.
+- **Evolução**: dieta, vitórias, atributos, amizade e descuidos escolhem entre os caminhos. Evoluções mostra em que o pet pode virar e o que falta para cada forma. Nas formas raras os requisitos começam em segredo, e vitórias e treinos perfeitos dão pistas.
+- **Treinos**: quatro, um para cada atributo (Força, Defesa, Agilidade e Mente). A soma deles é o poder treinado, com limite por estágio.
+- **Amizade**: sobe com carinho e cuidado, cai com descuidos e abre evoluções.
 - **Cuidados**: barras zeradas por 20 minutos contam como descuido. O remédio pede 30 minutos de repouso.
 - **Vida**: bem cuidado, o pet é imortal. Só parte se você vir a doença e deixá-lo 48 horas acordado sem remédio, ou se passar mais de 7 dias sem abrir o jogo.
-- **Batalha**: quatro ataques, movidos a carga. Fogo vence planta, planta vence raio, raio vence água, água vence fogo; luz e sombra se ferem mais. Os tipos Guardião, Glitch e Fera formam outro triângulo.
+- **Batalha**: o rival mostra antes o que vai fazer. Responda com um dos quatro ataques, movidos a carga e cada um com o próprio gesto, ou com a Guarda. Na vez dele, toque no instante do golpe para se defender. Variar os golpes aumenta o dano, e o atributo mais treinado também conta. Fogo vence planta, planta vence raio, raio vence água, água vence fogo; luz e sombra se ferem mais. Os tipos Guardião, Glitch e Fera formam outro triângulo.
 - **Aventura**: seis regiões, cada uma com cinco rivais e um chefe. O avanço passa de um pet para o outro.
 - **Aliados**: na Aventura, um rival com metade da vida aceita conversa ou presentes e pode ser recrutado. Um aliado vai junto e ataca uma vez por luta.
 - **Ninho**: os chefes, e às vezes os rivais, dão ovos de elemento e raros. Escolha qual chocar ao começar outro ovo.
@@ -53,6 +55,7 @@ O tempo passa também com o app fechado.
 - `js/equipe.js`: pets guardados, fusão, filhotes e expedições, também sem tela
 - `js/online.js`: amigos, trocas, batalha online, torneio, correio e passos, também sem tela
 - `js/sprites.js`: carregamento dos desenhos
+- `js/gestos.js`: gestos dos ataques (toques rápidos, esferas, segurar e soltar)
 - `js/app.js`: tela e animação
 - `js/som.js`: efeitos sonoros
 - `js/nuvem.js`: conta, jogo salvo na nuvem e aviso de versão nova
@@ -72,11 +75,11 @@ O servidor é um projeto Supabase. `supabase/migrations/` guarda a estrutura do 
 
 Tudo fica no esquema `interno` do banco, que a API não expõe. O app só chama funções (`luta_abrir`, `troca_oferecer`...), que agem em nome de quem está na conta.
 
-- **Batalha conferida**: `luta_abrir` escolhe os dois lutadores a partir dos jogos salvos e sorteia os números da sorte. A luta roda no aparelho, e `luta_fechar` recebe as jogadas e a refaz (`interno.simular`). O resultado que vale é o do servidor. Quem não termina em 30 minutos perde.
+- **Batalha conferida**: `luta_abrir` escolhe os dois lutadores a partir dos jogos salvos e sorteia os números da sorte. A luta roda no aparelho, e `luta_fechar` recebe as jogadas (golpe, precisão e defesa) e a refaz (`interno.simular`). O resultado que vale é o do servidor. Quem não termina em 30 minutos perde.
 - **O que não dá para conferir**: como o pet foi criado, porque isso acontece no aparelho e sem internet. O servidor só limita o poder ao máximo da espécie.
 - **Trocas**: o que é oferecido sai do jogo e fica no servidor até a troca fechar. O envio leva um id criado no aparelho, então repetir não duplica.
 - **Correio**: prêmios e trocas chegam em cartas numeradas, e o jogo salvo guarda o número da última que aplicou.
-- **Regras em dois lugares**: a fórmula do dano existe em `js/engine.js` e em `interno.atacar`. Os números vêm de uma tabela só: ao mudar criaturas ou golpes, aumente `PD.ONLINE.versao`, rode `npm run regras` e aplique a migração. Um app com regras antigas é avisado para atualizar.
+- **Regras em dois lugares**: as contas da luta existem em `js/engine.js` e em `interno.simular` e `interno.atacar`. Os números vêm de uma tabela só: ao mudar criaturas ou golpes, aumente `PD.ONLINE.versao`, rode `npm run regras` e aplique a migração. Um app com regras antigas é avisado para atualizar.
 - **Testes**: `PG_TESTE=postgres://postgres@localhost/postgres npm test` aplica as migrações num Postgres local e compara 1.500 lutas dos dois lados. Sem `PG_TESTE`, essa parte é pulada.
 
 ### Sprites

@@ -80,7 +80,8 @@ foto 3-jogo
 toca Guia; toca 'Tempo de vida e morte'; espera 'imortal'; foto 3-guia; adb shell input keyevent BACK; sleep 1 # o Fechar fica abaixo da dobra
 toca Missões; toca 'Abrir o presente.*'; espera 'Ganhou '; foto 3-missoes; toca 'Conquistas: .*'; espera 'Olá, mundo'; foto 3-conquistas; adb shell input keyevent BACK; sleep 1
 toca Ajustes; toca 'Conta: .*'; espera 'opcional'; foto 3-conta; adb shell input keyevent BACK; sleep 1
-toca Evoluções; espera 'Evoluções: '; foto 3-evolucoes; adb shell input keyevent BACK; sleep 1
+toca Evoluções; espera 'Próximas evoluções'; foto 3-proximas; adb shell input keyevent BACK; sleep 1
+toca Evoluções; toca 'Ver o mapa inteiro'; espera 'Evoluções: '; foto 3-evolucoes; adb shell input keyevent BACK; sleep 1
 toca Aventura; espera 'Bosque Sussurrante'; foto 3-aventura; adb shell input keyevent BACK; sleep 1
 toca Equipe; espera 'Guardados: 0 de'; foto 3-equipe; adb shell input keyevent BACK; sleep 1
 toca Online; espera 'Com uma conta'; foto 3-online; adb shell input keyevent BACK; sleep 1
