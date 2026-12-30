@@ -102,8 +102,26 @@
     ['umbravo', 'Umbravo', 'fusao', 'sombra', 'glitch', 178, 'Abismo Faminto'],
   ].map(([id, nome, estagio, elemento, tipo, base, golpe]) => [id, { nome, estagio, elemento, tipo, base, golpe }]));
 
+  // Cada treino sobe um atributo. A soma dos quatro é o poder treinado do pet.
+  PD.ATRIBUTOS = {
+    forca: { nome: 'Força', treino: 'Soco no alvo', como: 'Pare o cursor no verde.' },
+    defesa: { nome: 'Defesa', treino: 'Escudo', como: 'Bloqueie a bola na altura certa.' },
+    agilidade: { nome: 'Agilidade', treino: 'Corrida', como: 'Pule na hora do obstáculo.' },
+    mente: { nome: 'Mente', treino: 'Memória', como: 'Repita a ordem das figuras.' },
+  };
+  // Cresce com cuidado e cai com descuido. Não recomeça quando o pet evolui.
+  PD.AMIZADE = {
+    max: 100, niveis: ['Desconfiado', 'Conhecido', 'Amigo', 'Grande amigo', 'Melhor amigo'],
+    mimos: 5, minMimo: 12, // carinhos que contam de cada vez, e minutos para voltar um
+    carinho: 1, comida: 1, limpar: 1, remedio: 2, treinoPerfeito: 1, vitoria: 1, bola: 2, // ganhos
+    descuido: 6, acordar: 2, // perdas
+  };
+  PD.PISTA = 3; // vitórias ou treinos perfeitos para descobrir um requisito de forma rara
+
   // Rotas de evolução, na ordem em que são testadas: vale a primeira com todas as condições cumpridas.
-  // Rota sem condição é o caminho padrão. As contagens são só do estágio atual.
+  // Rota sem condição é o caminho padrão. Vitórias, dieta e descuidos são só do estágio atual; atributos e
+  // amizade são os do pet. Os atributos pedidos numa rota têm de caber no teto do estágio.
+  // Nas marcadas como "rara", os requisitos começam escondidos e aparecem com as pistas.
   PD.ROTAS = {
     ovo: ['fagulim', 'gotim', 'nevim', 'brotim', 'zapim', 'sombrim'].map((id) => [id, { sorteio: id }]),
     fagulim: [['breuzim', { faminto: true }], ['faisquito', { dieta: 'doce' }], ['brasalto', {}]],
@@ -113,34 +131,34 @@
     zapim: [['breuzim', { faminto: true }], ['brasalto', { dieta: 'carne' }], ['faisquito', {}]],
     sombrim: [['lumico', { dieta: 'doce' }], ['marulho', { dieta: 'carne' }], ['breuzim', {}]],
 
-    brasalto: [['lodaco', { errosMin: 4 }], ['raiozil', { vitorias: 5 }], ['magmoro', { treinos: 10 }], ['fornalux', {}]],
-    faisquito: [['lodaco', { errosMin: 4 }], ['auralume', { vitorias: 5, errosMax: 1 }], ['magmoro', { treinos: 10 }], ['raiozil', {}]],
-    musgoto: [['lodaco', { errosMin: 4 }], ['raiozil', { vitorias: 5 }], ['espinhaco', { treinos: 10 }], ['florumbra', {}]],
-    marulho: [['lodaco', { errosMin: 4 }], ['gelurso', { vitorias: 5 }], ['espinhaco', { treinos: 10 }], ['marejao', {}]],
-    lumico: [['penumbro', { errosMin: 4 }], ['gelurso', { treinos: 10 }], ['auralume', {}]],
-    breuzim: [['lodaco', { errosMin: 4 }], ['auralume', { vitorias: 5, errosMax: 0 }], ['penumbro', {}]],
+    brasalto: [['lodaco', { errosMin: 4 }], ['raiozil', { vitorias: 5, agilidade: 8 }], ['magmoro', { forca: 12 }], ['fornalux', {}]],
+    faisquito: [['lodaco', { errosMin: 4 }], ['auralume', { vitorias: 5, errosMax: 1, amizade: 30 }, 'rara'], ['magmoro', { forca: 12 }], ['raiozil', {}]],
+    musgoto: [['lodaco', { errosMin: 4 }], ['raiozil', { vitorias: 5, agilidade: 8 }], ['espinhaco', { forca: 12 }], ['florumbra', {}]],
+    marulho: [['lodaco', { errosMin: 4 }], ['gelurso', { vitorias: 5, forca: 8 }], ['espinhaco', { agilidade: 12 }], ['marejao', {}]],
+    lumico: [['penumbro', { errosMin: 4 }], ['gelurso', { defesa: 12 }], ['auralume', {}]],
+    breuzim: [['lodaco', { errosMin: 4 }], ['auralume', { vitorias: 5, errosMax: 0, amizade: 40 }, 'rara'], ['penumbro', {}]],
 
-    fornalux: [['solarion', { vitorias: 5, errosMax: 3 }], ['vulcanor', { vitorias: 5, errosMin: 4 }]],
-    magmoro: [['solarion', { vitorias: 5, errosMax: 0 }], ['vulcanor', { vitorias: 5 }]],
-    raiozil: [['trovanor', { vitorias: 5, errosMax: 3 }], ['noturnix', { vitorias: 8, errosMin: 4 }]],
-    florumbra: [['silvarca', { vitorias: 5, errosMax: 3 }], ['rosargo', { vitorias: 5, errosMin: 4 }]],
-    espinhaco: [['trovanor', { vitorias: 8, treinos: 15 }], ['rosargo', { vitorias: 5 }]],
-    marejao: [['glaciarca', { vitorias: 5, treinos: 15 }], ['abissaur', { vitorias: 5 }]],
-    gelurso: [['abissaur', { vitorias: 5, errosMin: 4 }], ['glaciarca', { vitorias: 5 }]],
-    auralume: [['alvorel', { vitorias: 5, errosMax: 3 }], ['noturnix', { vitorias: 5, errosMin: 4 }]],
-    penumbro: [['alvorel', { vitorias: 8, errosMax: 0 }], ['noturnix', { vitorias: 5 }]],
-    lodaco: [['rosargo', { vitorias: 6, errosMax: 0 }], ['eclipsor', { vitorias: 10 }]],
+    fornalux: [['solarion', { vitorias: 5, defesa: 15, amizade: 40, errosMax: 3 }], ['vulcanor', { vitorias: 5, forca: 15, errosMin: 4 }]],
+    magmoro: [['solarion', { vitorias: 5, amizade: 50, errosMax: 0 }, 'rara'], ['vulcanor', { vitorias: 5, forca: 25 }]],
+    raiozil: [['trovanor', { vitorias: 5, agilidade: 25, errosMax: 3 }], ['noturnix', { vitorias: 8, errosMin: 4 }]],
+    florumbra: [['silvarca', { vitorias: 5, defesa: 20, amizade: 40, errosMax: 3 }], ['rosargo', { vitorias: 5, forca: 15, errosMin: 4 }]],
+    espinhaco: [['trovanor', { vitorias: 8, agilidade: 25 }, 'rara'], ['rosargo', { vitorias: 5, forca: 20 }]],
+    marejao: [['glaciarca', { vitorias: 5, defesa: 25 }], ['abissaur', { vitorias: 5, forca: 20 }]],
+    gelurso: [['abissaur', { vitorias: 5, errosMin: 4 }], ['glaciarca', { vitorias: 5, defesa: 20 }]],
+    auralume: [['alvorel', { vitorias: 5, mente: 20, amizade: 45, errosMax: 3 }], ['noturnix', { vitorias: 5, errosMin: 4 }]],
+    penumbro: [['alvorel', { vitorias: 8, amizade: 60, errosMax: 0 }, 'rara'], ['noturnix', { vitorias: 5, agilidade: 20 }]],
+    lodaco: [['rosargo', { vitorias: 6, amizade: 40, errosMax: 0 }, 'rara'], ['eclipsor', { vitorias: 10, mente: 20 }]],
 
-    solarion: [['celestiel', { vitorias: 20, errosMax: 0 }], ['fenixal', { vitorias: 10, treinos: 20, errosMax: 2 }]],
-    vulcanor: [['umbralis', { vitorias: 15, errosMin: 4 }], ['fenixal', { vitorias: 10, treinos: 20, errosMax: 2 }]],
-    trovanor: [['astravolt', { vitorias: 10, treinos: 20, errosMax: 2 }]],
-    silvarca: [['celestiel', { vitorias: 20, errosMax: 0 }], ['arborion', { vitorias: 10, treinos: 20, errosMax: 2 }]],
-    rosargo: [['umbralis', { vitorias: 15, errosMin: 4 }], ['arborion', { vitorias: 10, treinos: 20, errosMax: 2 }]],
-    abissaur: [['leviatar', { vitorias: 10, treinos: 20, errosMax: 2 }]],
-    glaciarca: [['astravolt', { vitorias: 20, treinos: 10 }], ['leviatar', { vitorias: 10, treinos: 20, errosMax: 2 }]],
-    alvorel: [['celestiel', { vitorias: 10, treinos: 20, errosMax: 2 }]],
-    noturnix: [['astravolt', { vitorias: 20, errosMax: 0 }], ['umbralis', { vitorias: 10, treinos: 20 }]],
-    eclipsor: [['celestiel', { vitorias: 20, errosMax: 0 }], ['umbralis', { vitorias: 10, treinos: 20 }]],
+    solarion: [['celestiel', { vitorias: 20, amizade: 90, errosMax: 0 }, 'rara'], ['fenixal', { vitorias: 10, forca: 50, amizade: 70, errosMax: 2 }]],
+    vulcanor: [['umbralis', { vitorias: 15, mente: 40, errosMin: 4 }, 'rara'], ['fenixal', { vitorias: 10, forca: 50, amizade: 70, errosMax: 2 }]],
+    trovanor: [['astravolt', { vitorias: 10, agilidade: 50, amizade: 70, errosMax: 2 }]],
+    silvarca: [['celestiel', { vitorias: 20, amizade: 90, errosMax: 0 }, 'rara'], ['arborion', { vitorias: 10, defesa: 50, amizade: 70, errosMax: 2 }]],
+    rosargo: [['umbralis', { vitorias: 15, mente: 40, errosMin: 4 }, 'rara'], ['arborion', { vitorias: 10, defesa: 50, amizade: 70, errosMax: 2 }]],
+    abissaur: [['leviatar', { vitorias: 10, forca: 50, amizade: 70, errosMax: 2 }]],
+    glaciarca: [['astravolt', { vitorias: 20, agilidade: 40 }, 'rara'], ['leviatar', { vitorias: 10, defesa: 50, amizade: 70, errosMax: 2 }]],
+    alvorel: [['celestiel', { vitorias: 10, mente: 50, amizade: 80, errosMax: 2 }]],
+    noturnix: [['astravolt', { vitorias: 20, agilidade: 40, errosMax: 0 }, 'rara'], ['umbralis', { vitorias: 10, mente: 50 }]],
+    eclipsor: [['celestiel', { vitorias: 20, amizade: 90, errosMax: 0 }, 'rara'], ['umbralis', { vitorias: 10, mente: 50 }]],
   };
 
   // Fusão: os elementos dos dois pets dizem o que nasce. Todo par de elementos diferentes está em uma linha só.
@@ -198,7 +216,7 @@
   // Usados pela Mochila. "usar" altera o pet e devolve false quando não faria efeito.
   PD.ITENS = {
     fruta: { nome: 'Fruta elétrica', preco: 15, efeito: 'Energia +3', usar: (p) => p.energia < PD.MAX_ENERGIA && ((p.energia = Math.min(PD.MAX_ENERGIA, p.energia + 3)), true) },
-    bola: { nome: 'Bola', preco: 20, efeito: 'Ânimo +2, sem doce', usar: (p) => p.animo < PD.MAX && ((p.animo = Math.min(PD.MAX, p.animo + 2)), (p.minTriste = p.cAnimo = 0), true) },
+    bola: { nome: 'Bola', preco: 20, efeito: 'Ânimo +2 e amizade +2, sem doce', usar: (p) => p.animo < PD.MAX && ((p.animo = Math.min(PD.MAX, p.animo + 2)), (p.minTriste = p.cAnimo = 0), PD.afeto(p, PD.AMIZADE.bola), true) },
     banquete: { nome: 'Banquete', preco: 30, efeito: 'Enche fome e ânimo', usar: (p) => (p.fome < PD.MAX || p.animo < PD.MAX) && ((p.fome = p.animo = PD.MAX), (p.minFome = p.minTriste = p.cFome = p.cAnimo = 0), true) },
     amuleto: { nome: 'Amuleto', preco: 45, efeito: 'Mais vida na próxima batalha', usar: (p) => !p.amuleto && (p.amuleto = true) },
     elixir: { nome: 'Elixir', preco: 60, efeito: 'Apaga um descuido', usar: (p) => p.erros > 0 && (p.erros--, true) },
@@ -257,7 +275,7 @@
     carinho: { nome: 'Fazer carinho 5 vezes', meta: 5 },
     limpar: { nome: 'Limpar a sujeira 2 vezes', meta: 2 },
     treino: { nome: 'Treinar 3 vezes', meta: 3 },
-    mosca: { nome: 'Acertar os 3 golpes de um treino', meta: 1 },
+    mosca: { nome: 'Fazer um treino perfeito', meta: 1 },
     batalha: { nome: 'Lutar 3 batalhas', meta: 3 },
     vitoria: { nome: 'Vencer 2 batalhas', meta: 2 },
     aventura: { nome: 'Vencer ou recrutar 2 rivais na Aventura', meta: 2 },
@@ -277,6 +295,7 @@
     vencer100: { nome: 'Invicto? Quase', desc: 'Vença 100 batalhas', meta: 100, moedas: 120, valor: vitorias },
     treinar10: { nome: 'Suando a camisa', desc: 'Treine 10 vezes', meta: 10, moedas: 20, valor: treinos },
     treinar100: { nome: 'Disciplina', desc: 'Treine 100 vezes', meta: 100, moedas: 100, valor: treinos },
+    amizade: { nome: 'Unha e carne', desc: 'Chegue a 100 de amizade com um pet', meta: 100, moedas: 80, valor: (p) => Math.max(p.amizade, ...p.equipe.map((g) => g.amizade)) },
     campeao: { nome: 'Gente grande', desc: 'Chegue a um Campeão', meta: 1, moedas: 30, valor: chegou('campeao') },
     supremo: { nome: 'Força suprema', desc: 'Chegue a um Supremo', meta: 1, moedas: 60, valor: chegou('supremo') },
     lendario: { nome: 'Lenda viva', desc: 'Chegue a um Lendário', meta: 1, moedas: 150, valor: chegou('lendario') },

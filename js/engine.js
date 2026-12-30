@@ -11,6 +11,59 @@
   const forma = (p) => PD.CRIATURAS[p.id];
   const estagio = (p) => PD.ESTAGIOS[forma(p).estagio];
 
+  // ---------- atributos e amizade ----------
+  const ATRIBUTOS = Object.keys(PD.ATRIBUTOS), AM = PD.AMIZADE;
+  // Divide "total" pontos inteiros na proporção dos pesos; sem pesos, em partes iguais.
+  function distribuir(total, pesos = {}) {
+    const soma = ATRIBUTOS.reduce((s, a) => s + (pesos[a] ?? 0), 0);
+    const exato = ATRIBUTOS.map((a) => (soma ? total * (pesos[a] ?? 0) / soma : total / ATRIBUTOS.length)), partes = exato.map(Math.floor);
+    const ordem = exato.map((v, i) => i).sort((i, j) => exato[j] - partes[j] - (exato[i] - partes[i]));
+    for (let k = 0, falta = total - partes.reduce((s, n) => s + n, 0); k < falta; k++) partes[ordem[k]]++;
+    return Object.fromEntries(ATRIBUTOS.map((a, i) => [a, partes[i]]));
+  }
+  const maiorEntre = (p, ids) => ids.reduce((m, a) => (p.atributos[a] > p.atributos[m] ? a : m));
+  const maisFraco = (p) => ATRIBUTOS.reduce((m, a) => (p.atributos[a] < p.atributos[m] ? a : m));
+  // Único jeito de ganhar poder. No teto do estágio, cada ponto sai do maior dos outros atributos:
+  // assim nenhum treino errado fecha um caminho de evolução.
+  function ganhar(p, qual, n) {
+    const r = { ganho: 0, trocado: 0 };
+    for (; n > 0; n--) {
+      if (p.poder < (estagio(p).tetoPoder ?? 0)) p.poder++;
+      else {
+        const de = maiorEntre(p, ATRIBUTOS.filter((a) => a !== qual));
+        if (!p.atributos[de]) break;
+        p.atributos[de]--;
+        r.trocado++;
+      }
+      p.atributos[qual]++;
+      r.ganho++;
+    }
+    return r;
+  }
+  // Multiplicadores para a batalha: 1 é o pet equilibrado, e o teto do estágio limita a diferença.
+  function atributosDeLuta(p) {
+    const teto = estagio(p).tetoPoder || 1, m = (a) => 1 + 0.25 * (p.atributos[a] - p.poder / ATRIBUTOS.length) / teto;
+    return { ataque: m('forca'), defesa: m('defesa'), agilidade: m('agilidade'), tecnica: m('mente') };
+  }
+  const afeto = (p, n) => { if (p.id !== 'ovo') p.amizade = limitar(p.amizade + n, 0, AM.max); };
+  const nivelAmizade = (p) => AM.niveis[Math.min(AM.niveis.length - 1, Math.floor(p.amizade / (AM.max / AM.niveis.length)))];
+  // O carinho sempre agrada, mas só alguns por vez aumentam a amizade.
+  function acariciar(p) {
+    if (p.id === 'ovo' || p.doente) return { contou: false };
+    const contou = p.mimos > 0;
+    if (contou) { p.mimos--; afeto(p, AM.carinho); }
+    return { contou };
+  }
+  // Pet de antes da 9.0: o poder vira atributos iguais, e a amizade é estimada pelo estágio e pelos descuidos.
+  const AMIZADE_ANTIGA = { ovo: 0, bebe: 5, novato: 20, campeao: 40, supremo: 60, lendario: 80, fusao: 80 };
+  function completar(q) {
+    q.atributos = distribuir(q.poder, q.atributos);
+    q.amizade ??= Math.max(0, AMIZADE_ANTIGA[forma(q).estagio] - 5 * q.erros);
+    q.mimos ??= AM.mimos;
+    q.cMimo ??= 0;
+    return q;
+  }
+
   // O que é do jogador, não do pet: passa de uma geração para a outra.
   const posses = (p = {}) => ({
     moedas: p.moedas ?? 30,
@@ -33,16 +86,18 @@
     correio: { de: '', seq: 0, ...p.correio }, // última carta do servidor já aplicada neste jogo (online.js)
     envios: [...(p.envios ?? [])], // o que saiu numa troca e o servidor ainda não confirmou
     passos: { saldo: 0, total: 0, ...p.passos, dias: { ...p.passos?.dias } },
+    pistas: { ...p.pistas }, // rota rara: quantos requisitos já foram revelados
+    contaPista: p.contaPista ?? 0,
     jogos: { dia: '', moedas: 0, amizade: 0, premio: false, partidas: 0, ...p.jogos, recordes: { ...p.jogos?.recordes } }, // mini games (jogos.js)
     opcoes: { som: true, vibrar: true, avisos: false, tutorial: [], ...p.opcoes },
   });
 
-  const NOVIDADES = { variante: 'comum', ovo: 'comum', calor: 1, recupera: 0, sabe: false, minFatal: 0, treinosFase: 0,
+  const NOVIDADES = { variante: 'comum', ovo: 'comum', calor: 1, recupera: 0, sabe: false, minFatal: 0,
     cor: null, // mistura das cores dos pais, no formato das variantes
     herdados: [], // espécies de quem ele herdou o golpe próprio
     pais: null, descansaAte: 0 };
 
-  const VERSAO_SALVO = 6;
+  const VERSAO_SALVO = 7;
   // Traz jogos salvos por versões antigas para o formato atual, sem perder o pet.
   function migrar(p, agora = Date.now()) {
     if (!p || !PD.CRIATURAS[p.id] || !(p.versao >= 1)) return null;
@@ -50,6 +105,7 @@
     // O que a versão 3 criou começa do zero: a ausência antes da atualização não conta como abandono.
     const jaJogava = !p.opcoes?.tutorial;
     Object.assign(p, { ...NOVIDADES, bebe: sortearBebe(), apelido: '', amuleto: false, visto: agora, ...p, ...posses(p), versao: VERSAO_SALVO });
+    [p, ...p.equipe].forEach(completar);
     if (jaJogava) p.opcoes = { ...p.opcoes, tutorial: ['ovo', 'bebe', 'novato'] }; // quem veio de antes do tutorial não precisa dele
     return p;
   }
@@ -102,7 +158,7 @@
       doente: false, minDoente: 0, minFome: 0, minTriste: 0, minSujo: 0,
       cFome: 0, cAnimo: 0, cCoco: 0, cEnergia: 0, cDoce: 0, docesSeguidos: 0,
       erros: 0, vitorias: 0, carne: 0, doce: 0,
-      poder: 0, treinos: 0, totalVitorias: 0, totalBatalhas: 0,
+      poder: 0, atributos: distribuir(0), amizade: 0, mimos: AM.mimos, cMimo: 0, treinos: 0, totalVitorias: 0, totalBatalhas: 0,
       acordadoAte: 0,
       geracao: anterior ? anterior.geracao + 1 : 1,
       heranca: anterior ? anterior.heranca : 0,
@@ -128,6 +184,7 @@
 
   function descuido(p, eventos, motivo) {
     p.erros++;
+    afeto(p, -AM.descuido);
     eventos.push({ tipo: 'descuido', motivo });
   }
 
@@ -136,11 +193,14 @@
     sorteio: (p, v) => p.bebe === v,
     faminto: (p) => p.fome === 0 || p.animo === 0,
     dieta: (p, v) => (v === 'doce' ? p.doce > p.carne : p.carne > p.doce),
-    errosMin: (p, v) => p.erros >= v,
     errosMax: (p, v) => p.erros <= v,
-    vitorias: (p, v) => p.vitorias >= v,
-    treinos: (p, v) => p.treinosFase >= v,
   };
+  // Condições de chegar a um número: { quanto o pet já tem }.
+  const CONTAS = {
+    errosMin: (p) => p.erros, vitorias: (p) => p.vitorias, amizade: (p) => p.amizade,
+    ...Object.fromEntries(ATRIBUTOS.map((a) => [a, (p) => p.atributos[a]])),
+  };
+  const cumpre = (p, k, v) => (CONTAS[k] ? CONTAS[k](p) >= v : TESTES[k](p, v));
   const TEXTOS = {
     sorteio: (v) => {
       const ovos = Object.entries(PD.OVOS).filter(([id, o]) => id !== 'raro' && chanceBebe(id, v) > 0.3).map(([, o]) => o.nome);
@@ -151,16 +211,34 @@
     errosMin: (v) => `${v} ou mais descuidos`,
     errosMax: (v) => (v ? `Até ${v} descuido${v > 1 ? 's' : ''}` : 'Nenhum descuido'),
     vitorias: (v) => `${v} vitórias`,
-    treinos: (v) => `${v} treinos`,
+    amizade: (v) => `Amizade ${v}`,
+    ...Object.fromEntries(ATRIBUTOS.map((a) => [a, (v) => `${PD.ATRIBUTOS[a].nome} ${v}`])),
   };
-  // Condições de uma rota em texto. Com "p", diz também se cada uma já foi cumprida.
+  const NOTAS = { dieta: (p) => `carne ${p.carne}, doce ${p.doce}`, errosMax: (p) => `agora ${p.erros}` };
+  // Condições de uma rota em texto. Com "p", diz também como o pet está em cada uma: "feito" de "meta", ou uma nota.
   function requisitos([, quando], p) {
     return Object.entries(quando).map(([k, v]) => ({
-      texto: TEXTOS[k](v), ok: !!p && TESTES[k](p, v),
-      feito: !p ? null : k === 'vitorias' ? Math.min(v, p.vitorias) : k === 'treinos' ? Math.min(v, p.treinosFase) : null,
+      id: k, texto: TEXTOS[k](v), ok: !!p && cumpre(p, k, v),
+      ...(p && CONTAS[k] && { feito: CONTAS[k](p), meta: v }), ...(p && NOTAS[k] && { nota: NOTAS[k](p) }),
     }));
   }
-  const rotaAtual = (p) => (PD.ROTAS[p.id] ?? []).find(([, q]) => Object.entries(q).every(([k, v]) => TESTES[k](p, v)));
+  const rotaAtual = (p) => (PD.ROTAS[p.id] ?? []).find(([, q]) => Object.entries(q).every(([k, v]) => cumpre(p, k, v)));
+
+  // ---------- pistas ----------
+  // Quantos requisitos de uma rota o jogador já conhece. Forma já descoberta não tem segredo.
+  const conhecidos = (p, de, [para, quando, rara]) => (!rara || p.dex.includes(para) ? Object.keys(quando).length : (p.pistas[`${de}>${para}`] ?? 0));
+  const temSegredo = (p) => (PD.ROTAS[p.id] ?? []).filter((r) => conhecidos(p, p.id, r) < Object.keys(r[1]).length);
+  // Como "requisitos", mas o que ainda é segredo vem só como { oculto: true }. "de" é de onde a rota sai.
+  const requisitosVisiveis = (p, de, rota) => requisitos(rota, de === p.id ? p : undefined).map((q, i) => (i < conhecidos(p, de, rota) ? q : { oculto: true, texto: '???', ok: false }));
+  // Conta uma vitória ou treino perfeito. Na hora certa revela um requisito e devolve { para, texto }.
+  function buscarPista(p) {
+    const [rota] = temSegredo(p);
+    if (!rota || ++p.contaPista < PD.PISTA) return null;
+    p.contaPista = 0;
+    const n = conhecidos(p, p.id, rota);
+    p.pistas[`${p.id}>${rota[0]}`] = n + 1;
+    return { para: rota[0], texto: requisitos(rota)[n].texto };
+  }
 
   function evoluir(p, eventos) {
     if (!PD.ROTAS[p.id] || p.idade < estagio(p).dura || p.doente) return;
@@ -170,7 +248,7 @@
     const de = p.id;
     p.id = para;
     Object.assign(p, {
-      idade: 0, erros: 0, vitorias: 0, carne: 0, doce: 0, treinosFase: 0,
+      idade: 0, erros: 0, vitorias: 0, carne: 0, doce: 0,
       cFome: 0, cAnimo: 0, cCoco: 0, minFome: 0, minTriste: 0, energia: MAX_ENERGIA,
     });
     if (de !== 'ovo') { p.fome = MAX; p.animo = MAX; }
@@ -230,6 +308,7 @@
 
     if (++p.cEnergia >= minEnergia(p)) { p.cEnergia = 0; p.energia = Math.min(MAX_ENERGIA, p.energia + 1); }
     if (++p.cDoce >= 60) { p.cDoce = 0; p.docesSeguidos = Math.max(0, p.docesSeguidos - 1); }
+    if (p.mimos < AM.mimos && ++p.cMimo >= AM.minMimo) { p.cMimo = 0; p.mimos++; }
     if (dormindo(p, t)) return;
 
     const e = estagio(p);
@@ -281,6 +360,7 @@
     if (!dormindo(p, agora)) return false;
     p.acordadoAte = agora + 30 * MINUTO;
     p.animo = Math.max(0, p.animo - 1);
+    afeto(p, -AM.acordar);
     return true;
   }
 
@@ -296,6 +376,7 @@
     if (p.doente) return nao('Está doente demais para comer. Dê remédio primeiro.');
     if (tipo === 'carne') {
       if (p.fome >= MAX) return nao('Está de barriga cheia.');
+      if (p.fome <= 2) afeto(p, AM.comida); // só quando estava mesmo com fome
       p.fome++; p.carne++; p.minFome = 0; p.cFome = 0;
       return sim('Nhac! Que carne boa.');
     }
@@ -313,6 +394,7 @@
   function limpar(p) {
     if (!p.coco) return nao('Já está tudo limpo.');
     p.coco = 0; p.minSujo = 0;
+    afeto(p, AM.limpar);
     return sim('Tudo limpinho.');
   }
 
@@ -320,6 +402,7 @@
     if (!p.doente && p.recupera) return nao('Já tomou o remédio. Falta só o repouso.');
     if (!p.doente) return nao('Não precisa de remédio agora.');
     p.doente = false; p.minDoente = p.minFatal = 0; p.recupera = R.recuperacao;
+    afeto(p, AM.remedio);
     return sim('Tomou o remédio! Agora precisa de repouso.');
   }
 
@@ -334,16 +417,16 @@
     return sim();
   }
 
-  function treinar(p, acertos) {
+  // Cada um dos três acertos vale 1 ponto no atributo treinado.
+  function treinar(p, qual, acertos) {
     const pode = podeLutar(p);
     if (!pode.ok) return pode;
-    p.energia--; p.treinos++; p.treinosFase++;
-    const antes = p.poder;
-    p.poder = Math.max(antes, Math.min(estagio(p).tetoPoder, antes + acertos));
-    if (acertos === 3) { p.animo = Math.min(MAX, p.animo + 1); p.moedas += 3; }
-    const ganho = p.poder - antes;
-    if (acertos && !ganho) return sim('Já chegou ao limite deste estágio.', { ganho });
-    return sim(ganho ? `Poder +${ganho}!` : 'Errou tudo. Tente de novo.', { ganho });
+    p.energia--; p.treinos++;
+    const { ganho, trocado } = ganhar(p, qual, acertos), { nome } = PD.ATRIBUTOS[qual];
+    let pista = null;
+    if (acertos === 3) { p.animo = Math.min(MAX, p.animo + 1); p.moedas += 3; afeto(p, AM.treinoPerfeito); pista = buscarPista(p); }
+    if (acertos && !ganho) return sim(`${nome} já está no máximo deste estágio.`, { ganho, pista });
+    return sim(ganho ? `${nome} +${ganho}!${trocado ? ' O poder está no limite, então saiu do seu maior outro atributo.' : ''}` : 'Errou tudo. Tente de novo.', { ganho, pista });
   }
 
   const vidaDe = (poder) => Math.round(50 + poder * 1.5);
@@ -456,7 +539,9 @@
       r.moedas = Math.round((b.onde ? premiar(p, b, r, rng) : PD.PREMIO_VITORIA[forma(p).estagio]) * (p.variante === 'dourada' ? 1.5 : 1));
       p.moedas += r.moedas;
       p.animo = Math.min(MAX, p.animo + 1);
-      p.poder = Math.max(p.poder, Math.min(estagio(p).tetoPoder, p.poder + 1));
+      if (p.poder < estagio(p).tetoPoder) ganhar(p, maisFraco(p), 1);
+      afeto(p, AM.vitoria);
+      r.pista = buscarPista(p);
     } else {
       p.animo = Math.max(0, p.animo - 1);
       if (rng() < 0.2) adoecer(p, r.eventos);
@@ -777,6 +862,7 @@
     posses, lembrar, anotarForma, tinta, corDe, chanceBebe, regiao, regioesVencidas, proximoRival, novaAventura, podeConversar, puxarConversa, responder, presentear, PRESENTEAVEIS,
     golpeAliado, chamarAliado, escolherAliado, trocarOvo,
     VERSAO_SALVO, temPresente, pegarPresente, novasConquistas, jogoNovo, poderTotal,
+    distribuir, completar, ganhar, atributosDeLuta, afeto, nivelAmizade, acariciar, buscarPista, temSegredo, requisitosVisiveis,
     migrar, nomeDe, tempos, visitar, requisitos, rotaAtual, ataques, herancaDe, vantagemElemento, vantagemTipo, CARGA_MAX, comprar, usarItem, missoesDoDia, contar, prever,
     MAX, MAX_ENERGIA, novoPet, avancar, dormindo, noite, acordar, aquecer,
     alimentar, limpar, medicar, podeLutar, treinar, novaBatalha, golpear, renascer, vantagem,

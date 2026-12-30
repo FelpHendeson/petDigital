@@ -20,6 +20,12 @@ test('jogar não gasta energia, rende por medalha e para no limite do dia', () =
   assert.equal(PD.concluirJogo(p, 'subida', 9999, AMANHA).moedas, 10, 'no dia seguinte recomeça');
 });
 
+test('medalha rende amizade, até o limite do dia', () => {
+  const p = pet({ amizade: 10 });
+  for (let i = 0; i < 9; i++) PD.concluirJogo(p, 'chuva', 60, HOJE);
+  assert.equal(p.amizade, 10 + PD.ARCADE.amizade);
+});
+
 test('na Memória, menos jogadas é melhor', () => {
   const p = pet();
   assert.equal(PD.medalha('memoria', 13), 3);

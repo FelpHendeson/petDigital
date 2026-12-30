@@ -50,7 +50,7 @@
     p.moedas += moedas;
     const animo = m > 0 && p.id !== 'ovo' && !p.doente && p.animo < PD.MAX;
     if (animo) { p.animo++; p.minTriste = p.cAnimo = 0; }
-    const amizade = m > 0 && p.id !== 'ovo' && j.amizade < PD.ARCADE.amizade && !!PD.afeto; // a amizade chega em outra atualização
+    const amizade = m > 0 && p.id !== 'ovo' && j.amizade < PD.ARCADE.amizade;
     if (amizade) { j.amizade++; PD.afeto(p, 1); }
     const premio = !j.premio && m >= PD.ARCADE.minPremio && jogoDoDia(agora) === id ? PD.ARCADE.premio : null;
     if (premio) { j.premio = true; p.mochila[premio] = (p.mochila[premio] ?? 0) + 1; }
