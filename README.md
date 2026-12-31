@@ -14,6 +14,9 @@ O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cad
 
 - **Ovo**: cada toque aquece. Quentinho ele choca em 5 minutos, frio em 9 ou 10, e o bebê é sorteado entre três. Os ovos ganhos na Aventura têm outros sorteios e três bebês a mais.
 - **Evolução**: dieta, vitórias, atributos, amizade e descuidos escolhem entre os caminhos. Evoluções mostra em que o pet pode virar e o que falta para cada forma. Nas formas raras os requisitos começam em segredo, e vitórias e treinos perfeitos dão pistas.
+- **Objetivo**: em Evoluções, marque a forma que você quer. O pet passa a esperar por ela, e o jogo diz como cumprir cada requisito.
+- **O que fazer agora**: uma barra na tela inicial sugere o próximo passo e leva direto a ele.
+- **Achados**: acordado, o pet acha moedas e itens no chão ao longo do dia, mesmo com o jogo fechado.
 - **Treinos**: quatro, um para cada atributo (Força, Defesa, Agilidade e Mente). A soma deles é o poder treinado, com limite por estágio.
 - **Amizade**: sobe com carinho e cuidado, cai com descuidos e abre evoluções.
 - **Cuidados**: barras zeradas por 20 minutos contam como descuido. O remédio pede 30 minutos de repouso.
@@ -30,7 +33,7 @@ O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cad
 - **Variantes**: alguns ovos nascem com cores raras, que ficam por toda a vida.
 - **Guia**: o botão "?" explica tudo com os números de verdade.
 - **Sono**: das 22h às 7h, pelo relógio do aparelho, a fome para e a energia volta.
-- **Moedas**: vêm de batalhas, treinos perfeitos e das três missões do dia. Na Loja viram itens e cenários.
+- **Moedas**: vêm de batalhas, treinos perfeitos e das três missões do dia, com bônus por cumprir todas. Na Loja viram itens e cenários.
 - **Prêmios**: um presente por dia, em Missões, e conquistas que somam todas as gerações.
 - **Conta e nuvem**: em Ajustes, entre com o Google para salvar o pet na nuvem e continuar em outro celular.
 - **Avisos e widgets**: em Ajustes, ligue as notificações e coloque o pet na tela inicial.
@@ -57,6 +60,7 @@ O tempo passa também com o app fechado.
 - `js/online.js`: amigos, trocas, batalha online, torneio, correio e passos, também sem tela
 - `js/jogos.js`: mini games, com prêmios e simulação, também sem tela
 - `js/arcade.js`: tela dos mini games
+- `js/rumo.js`: sugestões do que fazer agora, dicas do objetivo e resumo da ausência, sem tela
 - `js/sprites.js`: carregamento dos desenhos
 - `js/arena.js`: a luta em tempo real, em passos fixos de 1/60 s, e o comportamento do rival, sem tela
 - `js/palco.js`: desenho da luta

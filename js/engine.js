@@ -56,6 +56,7 @@
     q.amizade ??= Math.max(0, AMIZADE_ANTIGA[forma(q).estagio] - 5 * q.erros);
     q.mimos ??= AM.mimos;
     q.cMimo ??= 0;
+    q.meta ??= '';
     return q;
   }
 
@@ -83,11 +84,13 @@
     passos: { saldo: 0, total: 0, ...p.passos, dias: { ...p.passos?.dias } },
     pistas: { ...p.pistas }, // rota rara: quantos requisitos já foram revelados
     contaPista: p.contaPista ?? 0,
+    achados: { n: 0, min: 0, ...p.achados }, // esperando no chão, e minutos desde o último
     jogos: { dia: '', moedas: 0, amizade: 0, premio: false, partidas: 0, ...p.jogos, recordes: { ...p.jogos?.recordes } }, // mini games (jogos.js)
     opcoes: { som: true, vibrar: true, avisos: false, tutorial: [], ...p.opcoes },
   });
 
-  const NOVIDADES = { variante: 'comum', ovo: 'comum', calor: 1, recupera: 0, sabe: false, minFatal: 0,
+  const NOVIDADES = { meta: '', // forma que o jogador escolheu como objetivo
+    variante: 'comum', ovo: 'comum', calor: 1, recupera: 0, sabe: false, minFatal: 0,
     cor: null, // mistura das cores dos pais, no formato das variantes
     herdados: [], // espécies de quem ele herdou o golpe próprio
     pais: null, descansaAte: 0 };
@@ -217,7 +220,15 @@
       ...(p && CONTAS[k] && { feito: CONTAS[k](p), meta: v }), ...(p && NOTAS[k] && { nota: NOTAS[k](p) }),
     }));
   }
-  const rotaAtual = (p) => (PD.ROTAS[p.id] ?? []).find(([, q]) => Object.entries(q).every(([k, v]) => cumpre(p, k, v)));
+  const cumprida = (p, [, q]) => Object.entries(q).every(([k, v]) => cumpre(p, k, v));
+  const rotaDaMeta = (p) => (p.meta ? PD.ROTAS[p.id]?.find(([para]) => para === p.meta) : undefined);
+  // Com um objetivo marcado só ele vale: o pet espera até cumprir. Sem objetivo, vale a primeira rota cumprida.
+  const rotaAtual = (p) => { const meta = rotaDaMeta(p); return meta ? [meta].find((r) => cumprida(p, r)) : (PD.ROTAS[p.id] ?? []).find((r) => cumprida(p, r)); };
+  function marcarMeta(p, id) {
+    if (id && (p.id === 'ovo' || !PD.ROTAS[p.id]?.some(([para]) => para === id))) return nao('Ele não pode virar essa forma agora.');
+    p.meta = id;
+    return sim(id ? 'Objetivo marcado! Ele vai esperar por essa forma.' : 'Sem objetivo: vale o primeiro caminho cumprido.');
+  }
 
   // ---------- pistas ----------
   // Quantos requisitos de uma rota o jogador já conhece. Forma já descoberta não tem segredo.
@@ -227,7 +238,7 @@
   const requisitosVisiveis = (p, de, rota) => requisitos(rota, de === p.id ? p : undefined).map((q, i) => (i < conhecidos(p, de, rota) ? q : { oculto: true, texto: '???', ok: false }));
   // Conta uma vitória ou treino perfeito. Na hora certa revela um requisito e devolve { para, texto }.
   function buscarPista(p) {
-    const [rota] = temSegredo(p);
+    const segredos = temSegredo(p), rota = segredos.find(([para]) => para === p.meta) ?? segredos[0];
     if (!rota || ++p.contaPista < PD.PISTA) return null;
     p.contaPista = 0;
     const n = conhecidos(p, p.id, rota);
@@ -243,7 +254,7 @@
     const de = p.id;
     p.id = para;
     Object.assign(p, {
-      idade: 0, erros: 0, vitorias: 0, carne: 0, doce: 0,
+      meta: '', idade: 0, erros: 0, vitorias: 0, carne: 0, doce: 0,
       cFome: 0, cAnimo: 0, cCoco: 0, minFome: 0, minTriste: 0, energia: MAX_ENERGIA,
     });
     if (de !== 'ovo') { p.fome = MAX; p.animo = MAX; }
@@ -291,6 +302,28 @@
     };
   }
 
+  // ---------- achados ----------
+  function procurar(p) {
+    const a = p.achados;
+    if (a.n >= PD.NO_CHAO.max || (a.min += 1 / p.velocidade) < PD.NO_CHAO.minutos) return;
+    a.min = 0;
+    a.n++;
+  }
+  // O que é só se sabe ao pegar.
+  function pegarAchado(p, rng = Math.random) {
+    if (!p.achados.n) return nao('Não há nada no chão.');
+    p.achados.n--;
+    const { item, itens, moedas: [de, ate] } = PD.NO_CHAO;
+    if (rng() < item) {
+      const id = itens[Math.floor(rng() * itens.length)];
+      p.mochila[id] = (p.mochila[id] ?? 0) + 1;
+      return sim(`${nomeDe(p)} achou: ${PD.ITENS[id].nome}! Está na Mochila.`);
+    }
+    const n = de + Math.floor(rng() * (ate - de + 1));
+    p.moedas += n;
+    return sim(`${nomeDe(p)} achou ${n} moedas!`);
+  }
+
   // Um minuto de jogo.
   function passo(p, t, eventos) {
     if (p.id === 'ovo') {
@@ -318,6 +351,8 @@
     if (p.minFome === R.tolerancia) descuido(p, eventos, 'fome');
     if (p.minTriste === R.tolerancia) descuido(p, eventos, 'tristeza');
     if (p.minFome === R.adoeceFome || p.minSujo === R.adoeceSujeira) adoecer(p, eventos);
+
+    if (!p.doente) procurar(p);
 
     if (p.doente) {
       const antes = p.minDoente;
@@ -719,7 +754,23 @@
     const { meta, nome } = PD.MISSOES[id];
     if (!m || m.feito >= meta || ++m.feito < meta) return [];
     p.moedas += PD.PREMIO_MISSAO;
+    if (!p.missoes.completou && p.missoes.lista.every((x) => x.feito >= PD.MISSOES[x.id].meta)) {
+      const { moedas, item } = PD.PREMIO_TRES;
+      p.missoes.completou = true;
+      p.moedas += moedas;
+      p.mochila[item] = (p.mochila[item] ?? 0) + 1;
+    }
     return [nome];
+  }
+  // Uma por dia, para quando a missão não combina com o momento do pet.
+  function trocarMissao(p, id, agora, rng = Math.random) {
+    const lista = missoesDoDia(p, agora), i = lista.findIndex((m) => m.id === id);
+    if (p.missoes.trocou) return nao('Só dá para trocar uma missão por dia.');
+    if (i < 0 || lista[i].feito >= PD.MISSOES[id].meta) return nao('Essa missão já foi feita.');
+    const outras = Object.keys(PD.MISSOES).filter((k) => !lista.some((m) => m.id === k));
+    lista[i] = { id: outras[Math.floor(rng() * outras.length)], feito: 0 };
+    p.missoes.trocou = true;
+    return sim(`Missão nova: ${PD.MISSOES[lista[i].id].nome}.`);
   }
 
   // ---------- presente do dia e conquistas ----------
@@ -824,7 +875,7 @@
     golpeAliado, escolherAliado, trocarOvo,
     VERSAO_SALVO, temPresente, pegarPresente, novasConquistas, jogoNovo, poderTotal,
     distribuir, completar, ganhar, atributosDeLuta, afeto, nivelAmizade, acariciar, buscarPista, temSegredo, requisitosVisiveis,
-    migrar, nomeDe, tempos, visitar, requisitos, rotaAtual, ataques, herancaDe, vantagemElemento, vantagemTipo, comprar, usarItem, missoesDoDia, contar, prever,
+    migrar, nomeDe, tempos, visitar, requisitos, rotaAtual, rotaDaMeta, marcarMeta, pegarAchado, trocarMissao, ataques, herancaDe, vantagemElemento, vantagemTipo, comprar, usarItem, missoesDoDia, contar, prever,
     MAX, MAX_ENERGIA, novoPet, avancar, dormindo, noite, acordar, aquecer,
     alimentar, limpar, medicar, podeLutar, treinar, novaBatalha, atacar, queimar, forcaDoGolpe, concluir, NEUTRO, renascer, vantagem,
   });

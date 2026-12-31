@@ -136,7 +136,7 @@
     if (pet.doente) return `Sem remédio, parte em ${duracao(t.fatal)} acordado`;
     if (pet.recupera) return `Repouso: ${duracao(t.recupera)}`;
     const partes = [];
-    if (PD.ROTAS[pet.id]) partes.push(t.evolui ? `Evolui em ${duracao(t.evolui)}` : 'Evolui ao cumprir os requisitos');
+    if (PD.ROTAS[pet.id]) partes.push(t.evolui ? `Evolui em ${duracao(t.evolui)}` : PD.rotaDaMeta(pet) ? `Espera virar ${conhecido(pet.meta)}` : 'Evolui ao cumprir os requisitos');
     if (t.energia) partes.push(`Energia +1 em ${duracao(t.energia)}`);
     return partes.join(' · ');
   }
@@ -164,6 +164,7 @@
     for (const m of ['calor', 'fome', 'animo', 'energia', 'amizade']) $(`m-${m}`).parentElement.hidden = (m === 'calor') !== (pet.id === 'ovo');
     $('tempo').hidden = modo !== 'casa';
     $('tempo').textContent = relogios();
+    pintarAgora();
     medidor('m-fome', pet.fome, PD.MAX);
     medidor('m-animo', pet.animo, PD.MAX);
     medidor('m-energia', pet.energia, PD.MAX_ENERGIA);
@@ -188,6 +189,39 @@
     }
   }
 
+  // ---------- o que fazer agora ----------
+  const IR = {
+    aquecer: tocarNoPet, carinho: tocarNoPet, achado: pegarAchado, objetivo: () => abrirProximas(),
+    treino: (s) => (s.qual ? iniciarTreino(s.qual) : abrirTreino()),
+    receber: (s) => receberViagem(s.i), expedicao: (s) => abrirViagem(s.i),
+  };
+  let sugeridas = [], qualSugestao = 0;
+  function pintarAgora() {
+    $('agora').hidden = modo !== 'casa';
+    const antes = sugeridas[qualSugestao]?.id;
+    sugeridas = PD.sugestoes(pet, Date.now());
+    // Quem passou para outra sugestão continua nela enquanto ela existir.
+    qualSugestao = qualSugestao ? Math.max(0, sugeridas.findIndex((s) => s.id === antes)) : 0;
+    const { texto } = sugeridas[qualSugestao];
+    if ($('agora-ir').textContent !== texto) $('agora-ir').textContent = texto;
+    $('agora-outra').hidden = sugeridas.length < 2;
+  }
+  $('agora-ir').onclick = () => {
+    if (modo !== 'casa' || anim) return;
+    const s = PD.sugestoes(pet, Date.now()).find((x) => x.id === sugeridas[qualSugestao]?.id);
+    qualSugestao = 0;
+    if (!s) return pintarAgora();
+    if (IR[s.id]) { som('toque'); IR[s.id](s); } else botoes[s.id].click();
+    pintarPainel();
+  };
+  $('agora-outra').onclick = () => { som('toque'); qualSugestao = (qualSugestao + 1) % sugeridas.length; pintarAgora(); };
+
+  function pegarAchado() {
+    const r = PD.pegarAchado(pet);
+    agir(r, 'moeda');
+    if (r.ok) vibrar(30);
+  }
+
   // ---------- ações ----------
   function agir(r, efeito = 'feliz', missao) {
     falar(r.msg);
@@ -198,9 +232,9 @@
     return r.ok;
   }
   function contar(...ids) {
-    const feitas = ids.flatMap((id) => PD.contar(pet, id, Date.now()));
+    const antes = pet.missoes.completou, feitas = ids.flatMap((id) => PD.contar(pet, id, Date.now())), { moedas, item } = PD.PREMIO_TRES;
     if (!feitas.length) return '';
-    const texto = `Missão cumprida: ${feitas.join(', ')}. +${PD.PREMIO_MISSAO * feitas.length} moedas!`;
+    const texto = `Missão cumprida: ${feitas.join(', ')}. +${PD.PREMIO_MISSAO * feitas.length} moedas!${pet.missoes.completou && !antes ? ` As três do dia: +${moedas} moedas e uma ${PD.ITENS[item].nome}!` : ''}`;
     falar(texto, 6000);
     setTimeout(som, 350, 'moeda');
     vibrar(60);
@@ -635,7 +669,7 @@
     i.firstChild.style.width = `${Math.min(1, feito / meta) * 100}%`;
     return i;
   }
-  function abrirProximas() {
+  function abrirProximas(recado) {
     const rotas = PD.ROTAS[pet.id], c = PD.CRIATURAS[pet.id], mapa = opcao('Ver o mapa inteiro', () => abrirMapa()), partes = [];
     if (pet.id === 'ovo') return abrirMapa();
     if (rotas && !pet.opcoes.tutorial.includes('proximas')) {
@@ -646,17 +680,22 @@
     if (!rotas) partes.push(p(`${nome()} está na forma final.`));
     else {
       const t = PD.tempos(pet).evolui, certa = PD.rotaAtual(pet), segredo = PD.temSegredo(pet).length, falta = PD.PISTA - pet.contaPista;
-      partes.push(p(t ? `Pode evoluir em ${duracao(t)}. Vale o primeiro caminho com tudo cumprido.` : certa ? 'Está pronto para evoluir!' : 'Já tem idade. Evolui assim que cumprir um dos caminhos.'));
+      const meta = PD.rotaDaMeta(pet), dicas = PD.faltaParaMeta(pet);
+      if (typeof recado === 'string') partes.push(p(recado));
+      partes.push(p(meta ? `Objetivo: ${conhecido(meta[0])}. ${t ? `Pode evoluir em ${duracao(t)}, e` : 'Já tem idade, mas'} ele espera até cumprir tudo.`
+        : t ? `Pode evoluir em ${duracao(t)}. Vale o primeiro caminho com tudo cumprido, ou marque um objetivo e ele espera por essa forma.` : certa ? 'Está pronto para evoluir!' : 'Já tem idade. Evolui assim que cumprir um dos caminhos.'));
       partes.push(...rotas.map((rota) => {
-        const [id, , rara] = rota, n = PD.CRIATURAS[id], reqs = PD.requisitosVisiveis(pet, pet.id, rota);
-        return el('section', { className: rota === certa ? 'caminho certa' : 'caminho' },
+        const [id, , rara] = rota, n = PD.CRIATURAS[id], reqs = PD.requisitosVisiveis(pet, pet.id, rota), alvo = rota === meta;
+        const marcar = () => { const r = PD.marcarMeta(pet, alvo ? '' : id); agir(r); abrirProximas(r.msg); };
+        return el('section', { className: `caminho${rota === certa ? ' certa' : alvo ? ' alvo' : ''}` },
           el('div', { className: 'detalhe' }, retrato(id, pet.dex.includes(id)), el('div', {}, el('h3', {}, conhecido(id)), p(`${PD.ESTAGIOS[n.estagio].nome}${pet.dex.includes(id) ? ` de ${PD.ELEMENTOS[n.elemento].nome}` : ''}${rara ? ', forma rara' : ''}`), ...(rota === certa ? [el('p', { className: 'agora' }, t ? 'Se fosse hoje, seria esta' : 'É a próxima')] : []))),
-          ...(reqs.length ? reqs.map(linhaRequisito) : [p('Caminho padrão: acontece se nenhum outro for cumprido.')]));
+          ...(reqs.length ? reqs.flatMap((q) => { const d = alvo && dicas.find((x) => x.id === q.id)?.dica; return [linhaRequisito(q), ...(d ? [el('p', { className: 'dica' }, d)] : [])]; }) : [p('Caminho padrão: acontece se nenhum outro for cumprido.')]),
+          opcao(alvo ? 'Tirar o objetivo' : 'Quero esta forma', marcar, { ariaLabel: alvo ? 'Tirar o objetivo' : `Quero esta forma: ${conhecido(id)}` }));
       }));
       if (segredo) partes.push(p(`Formas raras guardam segredo. Mais ${plural(falta, 'vitória')} ou ${falta === 1 ? 'treino perfeito' : 'treinos perfeitos'} e você descobre um requisito.`));
     }
     if (['supremo', 'lendario'].includes(c.estagio)) partes.push(p('Ele também pode se fundir com outro Supremo ou Lendário, na Equipe.'));
-    abrir(rotas ? 'Próximas evoluções' : 'Evoluções', [...partes, mapa, fechar('Fechar')], 'proximas');
+    abrir(rotas ? 'Próximas evoluções' : 'Evoluções', [mapa, ...partes, fechar('Fechar')], 'proximas'); // o mapa vem antes: a lista passa da dobra
   }
 
   function abrirMemorial() {
@@ -969,6 +1008,10 @@
         `Barra zerada por ${R.tolerancia} minutos conta como descuido. Doença sem remédio por 1 h também.`,
         `A energia volta 1 a cada ${R.energia} minutos, até ${PD.MAX_ENERGIA}. Treinar e batalhar gastam 1 cada.`,
         'Das 22h às 7h ele dorme: a fome para e a energia continua voltando. Acordar custa ânimo.'),
+      topico('Sugestões, achados e missões',
+        'A barra abaixo do pet diz o que vale a pena fazer agora. Toque nela para ir direto, ou na seta para ver outra ideia.',
+        `Acordado e com saúde, ele acha algo no chão a cada ${PD.NO_CHAO.minutos} minutos, mesmo com o jogo fechado. Até ${PD.NO_CHAO.max} esperam por você: quase sempre moedas, às vezes um item.`,
+        `São três missões por dia, de ${PD.PREMIO_MISSAO} moedas cada. Cumprir as três rende mais ${PD.PREMIO_TRES.moedas} moedas e uma ${PD.ITENS[PD.PREMIO_TRES.item].nome}. Dá para trocar uma por dia.`),
       topico('Doença e recuperação',
         `Adoece com ${d(R.adoeceFome)} de fome zerada, ${d(R.adoeceSujeira)} de sujeira no limite, ${R.docesSeguidos} doces seguidos ou, às vezes, ao perder uma batalha.`,
         `O remédio cura na hora, mas pede ${R.recuperacao} minutos de repouso sem treino nem batalha.`,
@@ -988,6 +1031,7 @@
       topico('Evoluções',
         `Idade mínima: Bebê ${tempo('bebe')}, Novato ${tempo('novato')}, Campeão ${tempo('campeao')}, Supremo ${tempo('supremo')}. Lendário é a forma final, fora a fusão.`,
         'Bebê e Novato sempre evoluem. Campeão e Supremo esperam até cumprir um caminho.',
+        'Em Evoluções, toque em Quero esta forma para marcar um objetivo. Só ele passa a valer, e o pet espera, mesmo com idade, até cumprir tudo. Dá para tirar quando quiser.',
         'Dieta, vitórias e descuidos recomeçam do zero a cada estágio. Atributos e amizade continuam com ele.',
         'Evoluções mostra o que falta para cada próxima forma e, no mapa, todas as outras.',
         `Formas raras começam com os requisitos em segredo. A cada ${PD.PISTA} vitórias ou treinos perfeitos você descobre um, e ele fica descoberto para os próximos pets.`),
@@ -1598,7 +1642,8 @@
   function abrirMissoes(recado) {
     const lista = PD.missoesDoDia(pet, Date.now()).map((m) => {
       const { nome: titulo, meta } = PD.MISSOES[m.id], feita = m.feito >= meta;
-      return el('li', { className: feita ? 'sem-icone feita' : 'sem-icone' }, el('b', {}, titulo), el('span', {}, feita ? 'Feita!' : `${m.feito} de ${meta}`));
+      return el('li', { className: feita ? 'sem-icone feita' : 'sem-icone' }, el('b', {}, titulo), el('span', {}, feita ? 'Feita!' : `${m.feito} de ${meta}`),
+        ...(feita || pet.missoes.trocou ? [] : [opcao('Trocar', () => { const r = PD.trocarMissao(pet, m.id, Date.now()); agir(r); abrirMissoes(r.msg); }, { ariaLabel: `Trocar a missão ${titulo}` })]));
     });
     salvar(false);
     const tem = PD.temPresente(pet, Date.now()), brinde = PD.PRESENTES[pet.presente.passo];
@@ -1606,7 +1651,7 @@
       el('h3', {}, 'Presente do dia'),
       ...(typeof recado === 'string' ? [p(recado)] : []),
       tem ? opcao(`Abrir o presente: ${descrever(brinde)}`, () => ficou(PD.pegarPresente(pet, Date.now()), abrirMissoes)) : p(`Amanhã tem ${descrever(brinde)}.`),
-      el('h3', {}, 'Missões'), p(`Cada uma vale ${PD.PREMIO_MISSAO} moedas. Amanhã chegam outras três.`), el('ul', { className: 'lista' }, ...lista),
+      el('h3', {}, 'Missões'), p(`Cada uma vale ${PD.PREMIO_MISSAO} moedas. ${pet.missoes.completou ? 'As três estão feitas! Amanhã chegam outras.' : `As três juntas rendem mais ${PD.PREMIO_TRES.moedas} moedas e uma ${PD.ITENS[PD.PREMIO_TRES.item].nome}.${pet.missoes.trocou ? '' : ' Você pode trocar uma por dia.'}`}`), el('ul', { className: 'lista missoes' }, ...lista),
       opcao(`Conquistas: ${pet.conquistas.length} de ${Object.keys(PD.CONQUISTAS).length}`, abrirConquistas), fechar('Fechar')], 'missoes');
   }
   function abrirConquistas() {
@@ -1742,6 +1787,15 @@
       ret(a + 3, b, 4, 3, '#603726'); ret(a + 1, b + 3, 8, 3, '#7a4a2a'); ret(a, b + 6, 10, 3, '#603726');
     }
   }
+  // Trouxinhas do que ele achou, com um brilho que chama a atenção.
+  const LUGARES = [46, 74, 102];
+  function achados(t) {
+    for (let i = 0; i < pet.achados.n; i++) {
+      const a = LUGARES[i], b = CHAO + 3, brilho = Math.floor(t / 250 + i * 3) % 8;
+      ret(a + 3, b, 4, 2, '#1d1633'); ret(a, b + 2, 10, 8, '#1d1633'); ret(a + 1, b + 3, 8, 6, '#d6a06a'); ret(a + 4, b + 1, 2, 2, '#d93a34'); ret(a + 1, b + 3, 3, 2, '#f0c896');
+      if (brilho < 2 && !calmo) { ret(a + 10, b - 3, 1, 5, '#fff'); ret(a + 8, b - 1, 5, 1, '#fff'); }
+    }
+  }
   function desenharCoracao(cx, cy) {
     for (const [i, l] of ['.xx.xx.', 'xxxxxxx', 'xxxxxxx', '.xxxxx.', '..xxx..', '...x...'].entries()) [...l].forEach((ch, j) => ch === 'x' && ret(cx + j, cy + i, 1, 1, '#e02c62'));
   }
@@ -1821,6 +1875,7 @@
     sombra(pet.id, x + dx);
     const bx = x + (T + larg) / 2 - 6, by = Math.max(4, CHAO - alt - 12); // balão ao lado da cabeça
     figura(pet.id, pose, x + dx, CHAO - T + 1 - pulo, virado);
+    achados(t);
     const ic = t - coracao;
     if (ic < 900) desenharCoracao(bx, by - ic / 90);
     else if (dorme) { const z = Math.floor(t / 600) % 3; for (let i = 0; i <= z; i++) letraZ(bx + i * 6, by + 6 - i * 9, 3 + i); }
@@ -1842,8 +1897,14 @@
     else cenaCasa(t);
   }
 
-  $('cena').onclick = () => {
+  $('cena').onclick = (e) => {
     if (modo !== 'casa' || anim) return;
+    const { left, top, width } = $('cena').getBoundingClientRect(), a = (e.clientX - left) * L / width, b = (e.clientY - top) * L / width;
+    // A trouxinha é pequena, então vale tocar em volta dela.
+    if (b > CHAO - 4 && LUGARES.slice(0, pet.achados.n).some((x) => a > x - 7 && a < x + 17)) return pegarAchado();
+    tocarNoPet();
+  };
+  function tocarNoPet() {
     if (pet.id === 'ovo') {
       anim = { tipo: 'balanco', ini: performance.now(), dur: 200 };
       falar(PD.aquecer(pet).msg);
@@ -1854,21 +1915,26 @@
       falar(pet.doente ? `${nome()} geme baixinho.` : contou ? `${nome()} gostou do carinho! Amizade +${PD.AMIZADE.carinho}.` : `${nome()} já está cheio de mimo. Volte daqui a pouco.`);
       if (!pet.doente) { som('feliz'); vibrar(30); coracao = performance.now(); contar('carinho'); salvar(); pintarPainel(); }
     }
-  };
+  }
 
-  let parado = false;
+  let parado = false, ausencia = [];
   function relogio() {
     if (parado || escolhendo) return;
     const livre = modo === 'casa' && !anim && !$('janela').open;
     if (chegou && livre) { if (chegou.acao === 'adotar') adotar(chegou.linha); else return perguntarQual(chegou); }
     // Durante uma luta ou treino o tempo espera: é compensado na volta.
     if (modo === 'casa' && !anim) {
-      const fora = Date.now() - pet.relogio > 10 * 60000;
+      const sumiu = Date.now() - pet.relogio, fora = sumiu > 10 * 60000, antes = PD.fotoDaAusencia(pet, pet.relogio);
       const eventos = PD.avancar(pet, Date.now());
       if (eventos.at(-1)?.tipo !== 'partiu') PD.visitar(pet, Date.now());
       tratar(eventos);
       if (fora && eventos.some((e) => e.tipo === 'descuido')) falar('Ele sentiu sua falta e passou aperto.', 6000);
       if (eventos.length) salvar(false);
+      if (pet.achados.n > antes.achados && !fora && Date.now() > falaAte) falar(`${nome()} achou alguma coisa no chão!`, 5000);
+      if (sumiu > 3 * 3600000 && eventos.at(-1)?.tipo !== 'partiu') ausencia = PD.resumoDaAusencia(antes, pet, eventos, Date.now());
+      if (ausencia.length && livre && !$('janela').open) {
+        abrir('Enquanto você esteve fora', [el('ul', { className: 'rotas' }, ...ausencia.splice(0).map((l) => el('li', {}, l))), fechar('Ver como ele está')], 'ausencia');
+      }
       proximaEvolucao();
       if (livre && modo === 'casa' && !fila.length && !$('janela').open) {
         if (Date.now() > falaAte) conferirConquistas();
