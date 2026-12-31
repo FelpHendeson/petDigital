@@ -1219,6 +1219,8 @@
         'O Prisma, na Loja, muda a variante.'),
       topico('Moedas e prêmios', 'Vêm de vitórias, das três missões do dia, dos mini games, de treinos perfeitos, do presente do dia e das conquistas. Na Loja viram itens e cenários.',
         'O presente fica em Missões, um por dia, e melhora a cada um até o sétimo. Faltar um dia não perde o lugar.'),
+      topico('Apagar tudo e recomeçar', 'Em Ajustes, Apagar progresso limpa o jogo deste celular e o salvo na sua conta, e você escolhe o primeiro ovo de novo. Não dá para desfazer.',
+        'A conta, os amigos, os pontos e os troféus do modo online continuam.'),
       topico('Conta e nuvem', 'A conta é opcional e fica em Ajustes. Com ela, o jogo é salvo na nuvem enquanto você joga e ao sair.',
         'Em outro celular, entre com a mesma conta para continuar com o mesmo pet. Se os dois tiverem jogos diferentes, você escolhe qual fica.'),
     ];
@@ -1721,8 +1723,41 @@
     if (PD.aparelho.podeFixarWidget()) partes.push(linha('Tela inicial', ...botoesWidget()));
     partes.push(linha('Ritmo do tempo', p('No Clássico a criação leva dias. No Rápido o tempo corre 12 vezes mais, e a fome também.'),
       escolha([[1, 'Clássico'], [12, 'Rápido']], pet.velocidade, (v) => { pet.velocidade = v; for (const q of [pet, ...pet.equipe]) q.relogio = Date.now(); salvar(); abrirAjustes(); })));
+    partes.push(linha('Recomeçar', opcao('Apagar progresso', () => confirmarRecomeco())));
     if (PD.aparelho.versao) partes.push(p(`Versão ${PD.aparelho.versao}`));
     abrir('Ajustes', [...partes, fechar('Fechar')], 'ajustes');
+  }
+
+  function confirmarRecomeco(recado) {
+    const c = PD.nuvem.conta(), quem = pet.equipe.length ? `${nome()} e o resto do time` : nome();
+    if (c?.expirou) return abrir('Apagar o progresso?', [p('O acesso à conta venceu. Entre de novo antes, para apagar também o jogo salvo na nuvem.'), opcao('Ver a conta', () => abrirConta()), fechar('Voltar ao jogo')], 'recomeco');
+    abrir('Apagar o progresso?', [
+      ...(typeof recado === 'string' ? [p(recado)] : []),
+      p(`${quem}, moedas, itens, Aventura, evoluções descobertas, conquistas e recordes são apagados de vez. Você volta à escolha do primeiro ovo.`),
+      p(c ? 'O jogo salvo na nuvem também é apagado. Continuam a sua conta e o perfil online, com amigos, pontos e troféus.' : 'Você não está em uma conta. Se já salvou o jogo em uma, ele continua lá e volta quando você entrar.'),
+      ...(social?.trocas?.some((t) => t.minha || t.volta) ? [p('Você tem trocas em aberto. O que ofereceu volta para o jogo novo se elas não acontecerem.')] : []),
+      opcao('Apagar tudo e recomeçar', recomecar), fechar('Não apagar')], 'recomeco');
+  }
+  // Com conta, a nuvem vem primeiro: se ela falhar nada é apagado, e o jogo antigo não volta de lá depois.
+  async function recomecar() {
+    abrir('Apagar o progresso?', [p('Apagando...')], 'recomeco');
+    const erro = await emFila(async () => {
+      const novo = PD.recomecar(pet, Date.now());
+      if (PD.nuvem.conta()) {
+        while (subindo) await new Promise((ok) => setTimeout(ok, 100));
+        subindo = true;
+        try { if (!await PD.nuvem.substituir(novo)) return 'O jogo da nuvem é de uma versão mais nova. Atualize o app antes.'; } catch (e) { return ERROS[e.tipo] ?? ERROS.servidor; } finally { subindo = false; }
+      }
+      pet = novo;
+      fila = []; novidades = []; ausencia = [];
+      chegou = null; nuvemParada = false;
+      salvar(false); PD.sincronizar();
+      return '';
+    });
+    if (erro) return confirmarRecomeco(`${erro} Nada foi apagado.`);
+    pintarPainel();
+    falar('Um novo começo!');
+    abrirEscolha();
   }
 
   const descrever = ({ item, moedas }) => (item ? PD.ITENS[item].nome : `${moedas} moedas`);

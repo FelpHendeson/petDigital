@@ -101,6 +101,23 @@
     return true;
   }
 
+  // Troca de propósito o jogo da nuvem por este, seja qual for a revisão de lá. Devolve false se o de lá é de um app mais novo.
+  async function substituir(pet) {
+    const { revisao } = conta;
+    try {
+      for (let vez = 0; vez < 3; vez++) { // outro aparelho pode gravar entre a leitura e a gravação
+        const linha = await ler();
+        if (linha?.pet.versao > PD.VERSAO_SALVO) return false;
+        guardar({ revisao: linha?.revisao ?? 0 });
+        if (await gravar(pet)) return true;
+      }
+      throw falha('servidor');
+    } catch (e) {
+      guardar({ revisao }); // nada mudou aqui: o jogo deste aparelho não pode passar por cima do que ele não viu
+      throw e;
+    }
+  }
+
   // O que fazer com o que veio da nuvem: 'subir', 'igual', 'atualizar' (o app), 'adotar' ou 'perguntar'.
   function comparar(linha, petNovo) {
     if (!linha) { guardar({ revisao: 0 }); return 'subir'; }
@@ -112,7 +129,7 @@
   const aceitar = (linha, pendente = false) => guardar({ revisao: linha.revisao, salvoEm: Date.parse(linha.salvo_em), pendente });
 
   PD.nuvem = {
-    conta: () => conta, entrar, sair, excluir, funcao, ler, gravar, comparar, aceitar,
+    conta: () => conta, entrar, sair, excluir, funcao, ler, gravar, substituir, comparar, aceitar,
     jogou: () => { jogadas++; if (conta && !conta.pendente) guardar({ pendente: true }); },
   };
 

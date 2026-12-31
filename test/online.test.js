@@ -73,3 +73,16 @@ test('luta online anota cada acerto e não dá prêmio sozinha', () => {
   const r = PD.concluir(p, b);
   assert.deepEqual([r.moedas, p.totalBatalhas, p.energia], [0, 0, 0]);
 });
+
+test('recomeçar apaga o progresso, sem repetir cartas nem passos já contados', () => {
+  const envio = { id: 'x' }, p = pet('raiozil', { moedas: 900, mochila: { bola: 2 }, aventura: { bosque: 3 }, dex: ['ovo', 'gotim', 'raiozil'], velocidade: 12, correio: { de: 'perfil', seq: 7 }, envios: [envio] });
+  Object.assign(p.opcoes, { som: false, avisos: true, tutorial: ['ovo'] });
+  PD.contarPassos(p, { '2026-12-30': 4000 });
+  const novo = PD.recomecar(p, T), zero = PD.novoPet(T);
+  assert.ok(PD.jogoNovo(novo) && PD.faltaEscolher(novo));
+  for (const k of ['moedas', 'mochila', 'aventura', 'equipe', 'conquistas', 'memorias', 'feitos', 'total', 'jogos', 'dex', 'heranca']) assert.deepEqual(novo[k], zero[k], k);
+  assert.deepEqual([novo.correio, novo.envios, novo.velocidade], [{ de: 'perfil', seq: 7 }, [envio], 12]);
+  assert.deepEqual([novo.opcoes.som, novo.opcoes.avisos, novo.opcoes.tutorial], [false, true, []]);
+  assert.equal(PD.contarPassos(novo, { '2026-12-30': 4000 }), 0);
+  assert.deepEqual(PD.migrar(structuredClone(novo), T).passos, novo.passos);
+});
