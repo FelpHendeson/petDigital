@@ -1,6 +1,6 @@
 # petDigital
 
-Pet virtual de bolso com criaturas originais, no espírito dos bichinhos de monstro digital dos anos 90. Choque o ovo, alimente, limpe, treine, batalhe e descubra as 45 formas. Roda como app Android e também em qualquer navegador. Funciona sem internet; a conta, opcional, salva o pet na nuvem.
+Pet virtual de bolso com criaturas originais, no espírito dos bichinhos de monstro digital dos anos 90. Choque o ovo, alimente, limpe, treine, batalhe e descubra as 177 formas. Roda como app Android e também em qualquer navegador. Funciona sem internet; a conta, opcional, salva o pet na nuvem.
 
 ## Instalar no Android
 
@@ -12,22 +12,24 @@ O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cad
 
 ## Como se joga
 
-- **Ovo**: cada toque aquece. Quentinho ele choca em 5 minutos, frio em 9 ou 10, e o bebê é sorteado entre três. Os ovos ganhos na Aventura têm outros sorteios e três bebês a mais.
-- **Evolução**: dieta, vitórias, atributos, amizade e descuidos escolhem entre os caminhos. Evoluções mostra em que o pet pode virar e o que falta para cada forma. Nas formas raras os requisitos começam em segredo, e vitórias e treinos perfeitos dão pistas.
+- **Ovo**: você escolhe o elemento, e o inicial é sorteado entre os três dele. Cada toque aquece: quentinho ele choca em 5 minutos, frio em 9 ou 10.
+- **Time**: até cinco pets vivem juntos na tela e são cuidados ao mesmo tempo. Tocar em um seleciona, e as barras e os botões passam a ser dele. Outro ovo custa 40 moedas, ou sai de graça do Ninho.
+- **Evolução**: são 18 famílias. O atributo mais treinado escolhe o caminho; vitórias, atributo e amizade abrem os estágios seguintes, até o Lendário, com aura. Evoluções mostra em que o pet pode virar e o que falta para cada forma. Nas formas raras os requisitos começam em segredo, e vitórias e treinos perfeitos dão pistas.
 - **Objetivo**: em Evoluções, marque a forma que você quer. O pet passa a esperar por ela, e o jogo diz como cumprir cada requisito.
 - **O que fazer agora**: uma barra na tela inicial sugere o próximo passo e leva direto a ele.
 - **Achados**: acordado, o pet acha moedas e itens no chão ao longo do dia, mesmo com o jogo fechado.
 - **Treinos**: quatro, um para cada atributo (Força, Defesa, Agilidade e Mente). A soma deles é o poder treinado, com limite por estágio.
+- **Mutação**: dar uma essência de outro elemento muda o corpo, o nome e um golpe do pet. Um lobo de Fogo com a Essência do Abismo vira um lobo das Chamas Negras.
 - **Amizade**: sobe com carinho e cuidado, cai com descuidos e abre evoluções.
 - **Cuidados**: barras zeradas por 20 minutos contam como descuido. O remédio pede 30 minutos de repouso.
 - **Vida**: bem cuidado, o pet é imortal. Só parte se você vir a doença e deixá-lo 48 horas acordado sem remédio, ou se passar mais de 7 dias sem abrir o jogo.
 - **Batalha**: em tempo real, numa arena. Ande com o direcional, solte até quatro golpes (cada um com a sua recarga) e se esquive do que aparece em vermelho no chão. Tocar num golpe mira sozinho; segurar e arrastar escolhe a direção. Esquivar na hora certa deixa o próximo golpe mais forte, e o atributo mais treinado também conta. No computador: setas ou WASD, números para os golpes e espaço para a esquiva. Fogo vence planta, planta vence raio, raio vence água, água vence fogo; luz e sombra se ferem mais. Os tipos Guardião, Glitch e Fera formam outro triângulo.
-- **Aventura**: seis regiões, cada uma com cinco rivais e um chefe. O avanço passa de um pet para o outro.
+- **Troca na luta**: a batalha é um contra um, mas dá para trocar de pet no meio. Se um cai, outro entra.
+- **Aventura**: seis regiões, cada uma com cinco rivais, um chefe e um treinador com o próprio time. O avanço passa de um pet para o outro.
 - **Mini games**: Chuva de comida, Subida, Memória e Junta iguais. Não gastam energia e rendem moedas, ânimo e, no jogo do dia, uma fruta de energia.
 - **Aliados**: na Aventura, um rival com metade da vida aceita conversa ou presentes e pode ser recrutado. Um aliado vai junto e ataca uma vez por luta.
-- **Ninho**: os chefes, e às vezes os rivais, dão ovos de elemento e raros. Escolha qual chocar ao começar outro ovo.
-- **Equipe**: guarde até cinco pets e troque quem fica com você. Para os guardados o tempo não passa.
-- **Expedições**: pets guardados saem por 1, 4 ou 8 horas e voltam com moedas, itens e, com sorte, um ovo.
+- **Ninho**: os chefes, e às vezes os rivais, dão ovos de elemento e raros. Eles não custam moedas.
+- **Expedições**: os pets do time, menos o selecionado, saem por 1, 4 ou 8 horas e voltam com moedas, itens e, com sorte, um ovo.
 - **Filhotes**: dois pets, de Campeão para cima, têm um ovo que mistura as cores e os golpes dos dois.
 - **Fusão**: dois Supremos ou Lendários de elementos diferentes viram uma de seis formas exclusivas. Não dá para desfazer.
 - **Variantes**: alguns ovos nascem com cores raras, que ficam por toda a vida.
@@ -56,12 +58,12 @@ O tempo passa também com o app fechado.
 
 - `js/creatures.js`: criaturas, rotas de evolução, variantes, ovos, regiões da Aventura e todos os números das regras (o Guia lê daqui)
 - `js/engine.js`: regras do jogo, sem tela
-- `js/equipe.js`: pets guardados, fusão, filhotes e expedições, também sem tela
+- `js/equipe.js`: o time vivo, fusão, filhotes e expedições, também sem tela
 - `js/online.js`: amigos, trocas, batalha online, torneio, correio e passos, também sem tela
 - `js/jogos.js`: mini games, com prêmios e simulação, também sem tela
 - `js/arcade.js`: tela dos mini games
 - `js/rumo.js`: sugestões do que fazer agora, dicas do objetivo e resumo da ausência, sem tela
-- `js/sprites.js`: carregamento dos desenhos
+- `js/sprites.js`: carregamento dos desenhos, cores, mutações e auras
 - `js/arena.js`: a luta em tempo real, em passos fixos de 1/60 s, e o comportamento do rival, sem tela
 - `js/palco.js`: desenho da luta
 - `js/controles.js`: direcional, botões de golpe e teclado

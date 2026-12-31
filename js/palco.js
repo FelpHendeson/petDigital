@@ -120,6 +120,7 @@
   }
 
   // ---------- lutadores ----------
+  let quieto = false;
   const brancas = {}; // guardadas: recolorir a cada quadro pesa no celular
   function silhueta(id, pose) {
     return (brancas[id + pose] ??= (() => {
@@ -133,7 +134,7 @@
     ctx.save();
     ctx.translate(Math.round(x) - (olha > 0 ? -T / 2 : T / 2), Math.round(y) - T + 1);
     if (olha > 0) ctx.scale(-1, 1);
-    if (branco) ctx.drawImage(silhueta(id, pose), 0, 0); else PD.desenharSprite(ctx, id, pose, 0, 0, variante);
+    if (branco) ctx.drawImage(silhueta(id, pose), 0, 0); else { PD.desenharAura(ctx, id, pose, 0, 0, variante, performance.now(), quieto); PD.desenharSprite(ctx, id, pose, 0, 0, variante); }
     ctx.restore();
   }
   function lutador(b, q, t, calmo) {
@@ -167,7 +168,11 @@
       barra(a, 20, 106, 9, q);
       escrever(nome, lado === 'left' ? a : a + 106, 16, '#fff', 20, lado);
     }
-    const resta = Math.max(0, Math.ceil(PD.BATALHA.dura - b.t / PD.arena.SEG));
+    // Quantos ainda há de cada lado, contando quem está em campo.
+    const pontos = (n, a, s, cor) => { for (let i = 0; i < n; i++) { ret(a + s * i * 9, 32, 7, 7, TINTA); ret(a + s * i * 9 + 1, 33, 5, 5, cor); } };
+    if (b.fila?.length || b.caidos?.length) pontos(b.fila.length + (b.rival.hp ? 1 : 0), 227, -1, '#ff5f7a');
+    if (nomes.reservas) pontos(nomes.reservas + (b.eu.hp ? 1 : 0), 6, 1, '#6fc142');
+    const resta = Math.max(0, Math.ceil((b.dura ?? PD.BATALHA.dura) - b.t / PD.arena.SEG));
     escrever(resta, L / 2, 30, resta <= 10 ? '#ff8a9c' : '#fff', 20);
   }
 
@@ -184,12 +189,14 @@
       if (a.aliado) tela.aliado = { id: a.aliado, ini: b.t };
     }
     if (a.tipo === 'desviou') por('Desviou!', a.quem === 'eu' ? '#8ee04a' : '#d8d4e6', 20);
+    if (a.tipo === 'entrou') por(q.nome || PD.CRIATURAS[q.id].nome, '#fff', 20, -10);
     if (a.tipo === 'furia') por('Fúria!', PERIGO, 30, -10);
   }
 
   // "cartaz" é a palavra grande do começo e do fim.
   function desenhar(c, b, t, { cores, onde, calmo, mirando, nomes, cartaz }) {
     ctx = c;
+    quieto = calmo;
     ctx.save();
     chao(cores, onde);
     if (!calmo && b.t < abalo) ctx.translate(Math.floor(t / 40) % 2 ? 3 : -3, Math.floor(t / 60) % 2 ? 2 : -1);

@@ -13,17 +13,23 @@ const MIN = 60000;
 const DIA = new Date(2026, 0, 10, 9, 0).getTime(); // 9h da manhã
 const pet = (id, extra) => PD.completar(Object.assign(PD.novoPet(DIA), { id, fome: 4, animo: 4, variante: 'comum' }, extra));
 
-test('o bebê é sorteado e o calor só muda o tempo do ovo', () => {
-  const chocar = (cuidar, sorte = 0) => {
-    const p = PD.novoPet(DIA, undefined, () => sorte);
+test('o jogador escolhe o elemento, o inicial é sorteado e o calor só muda o tempo do ovo', () => {
+  assert.deepEqual(PD.ELEMENTOS_DE_OVO.map((e) => PD.iniciais(e).length), [3, 3, 3, 3, 3, 3]);
+  const chocar = (cuidar, sorte = 0, ovo = 'sombra') => {
+    const novo = PD.novoPet(DIA);
+    assert.ok(PD.faltaEscolher(novo));
+    const { ok, pet: p } = PD.escolherOvo(novo, ovo, DIA, () => sorte);
+    assert.ok(ok && !PD.faltaEscolher(p));
     let min = 0;
     while (p.id === 'ovo') { cuidar(p, min); PD.avancar(p, DIA + ++min * MIN); }
     return [p.id, min];
   };
-  assert.deepEqual(chocar((p) => { while (PD.aquecer(p).ok); }), ['fagulim', 5]);
-  assert.deepEqual(chocar((p, min) => { if (!min) while (PD.aquecer(p).ok); }), ['fagulim', 6]);
-  assert.deepEqual(chocar(() => {}), ['fagulim', 9]);
-  assert.deepEqual([0.1, 0.5, 0.99].map((s) => chocar(() => {}, s)[0]), ['fagulim', 'gotim', 'nevim']);
+  const [a, b, c] = PD.iniciais('sombra');
+  assert.deepEqual(chocar((p) => { while (PD.aquecer(p).ok); }), [a, 5]);
+  assert.deepEqual(chocar((p, min) => { if (!min) while (PD.aquecer(p).ok); }), [a, 6]);
+  assert.deepEqual(chocar(() => {}), [a, 9]);
+  assert.deepEqual([0.1, 0.5, 0.99].map((x) => chocar(() => {}, x)[0]), [a, b, c]);
+  assert.equal(PD.CRIATURAS[chocar(() => {}, 0.5, 'fogo')[0]].elemento, 'fogo');
 });
 
 test('ovo salvo na versão 3.0 ganha um bebê, e o sorteio não muda depois', () => {
@@ -35,45 +41,55 @@ test('ovo salvo na versão 3.0 ganha um bebê, e o sorteio não muda depois', ()
   assert.equal(p.id, sorteado);
 });
 
-test('a dieta do bebê decide o novato', () => {
-  const casos = [['gotim', { carne: 2, doce: 1 }, 'brasalto'], ['gotim', { carne: 1, doce: 2 }, 'musgoto'], ['gotim', {}, 'marulho'],
-    ['fagulim', { doce: 1 }, 'faisquito'], ['nevim', { doce: 1 }, 'lumico'], ['nevim', { fome: 0 }, 'breuzim']];
-  for (const [bebe, x, id] of casos) {
-    const p = pet(bebe, x);
-    PD.avancar(p, DIA + 10 * MIN);
-    assert.equal(p.id, id);
-  }
-});
-
 const atrib = (x) => ({ ...PD.distribuir(0), ...x });
 const somaDe = (p) => Object.values(p.atributos).reduce((a, b) => a + b, 0);
 
-test('cuidado, vitórias e atributos decidem o campeão', () => {
-  const evo = ({ atributos = atrib({}), ...x }) => PD.rotaAtual(pet('brasalto', { atributos, poder: somaDe({ atributos }), ...x }))[0];
-  assert.equal(evo({}), 'fornalux');
-  assert.equal(evo({ atributos: atrib({ forca: 12 }) }), 'magmoro');
-  assert.equal(evo({ vitorias: 5 }), 'fornalux', 'sem agilidade, só as vitórias não bastam');
-  assert.equal(evo({ vitorias: 5, atributos: atrib({ agilidade: 8 }) }), 'raiozil');
-  assert.equal(evo({ vitorias: 5, erros: 4 }), 'lodaco');
+test('o atributo mais treinado decide o caminho', () => {
+  const evo = (atributos) => PD.rotaAtual(pet('ossito', { atributos: atrib(atributos), poder: somaDe({ atributos: atrib(atributos) }) }))?.[0];
+  assert.equal(evo({}), 'duelosso', 'no empate, o primeiro caminho');
+  assert.equal(evo({ forca: 5, defesa: 9 }), 'escudosso');
+  assert.equal(evo({ forca: 5, mente: 9 }), 'cajadosso');
+  assert.equal(evo({ forca: 5, mente: 4, agilidade: 9 }), 'duelosso', 'um atributo sem caminho na família não trava');
 });
 
 test('toda criatura é alcançável, e cada rota pode mesmo acontecer', () => {
   const ordem = Object.keys(PD.ESTAGIOS), ids = Object.keys(PD.ATRIBUTOS), vistos = new Set(['ovo', ...Object.keys(PD.FUSOES)]);
+  for (const o of Object.values(PD.OVOS)) for (const b of Object.keys(o.bebes)) vistos.add(b);
   for (const [de, rotas] of Object.entries(PD.ROTAS)) {
+    if (de === 'ovo') continue;
     for (const [para, quando] of rotas) {
       vistos.add(para);
       assert.equal(ordem.indexOf(PD.CRIATURAS[para].estagio), ordem.indexOf(PD.CRIATURAS[de].estagio) + 1, `${de} > ${para}`);
-      // Cumpre só o que a rota pede. Nas que não falam de descuidos, basta existir uma quantidade que leve até ela.
-      const atributos = atrib(Object.fromEntries(ids.filter((a) => quando[a]).map((a) => [a, quando[a]]))), poder = somaDe({ atributos });
+      assert.equal(PD.CRIATURAS[para].elemento, PD.CRIATURAS[de].elemento, `${de} > ${para} segue no elemento`);
+      const atributos = atrib(Object.fromEntries(ids.filter((a) => quando[a]).map((a) => [a, quando[a]])));
+      if (quando.maior) atributos[quando.maior] = 5;
+      const poder = somaDe({ atributos });
       assert.ok(poder <= (PD.ESTAGIOS[PD.CRIATURAS[de].estagio].tetoPoder ?? 0), `${de} > ${para} cabe no teto`);
-      const chega = [quando.errosMin ?? quando.errosMax ?? 0, 1].some((erros) => PD.rotaAtual(pet(de, {
-        bebe: quando.sorteio, fome: quando.faminto ? 0 : 4, carne: quando.dieta === 'carne' ? 1 : 0, doce: quando.dieta === 'doce' ? 1 : 0,
-        erros, vitorias: quando.vitorias ?? 0, atributos, poder, amizade: quando.amizade ?? 0,
-      }))?.[0] === para);
-      assert.ok(chega, `${de} > ${para}`);
+      assert.equal(PD.rotaAtual(pet(de, { vitorias: quando.vitorias ?? 0, atributos, poder, amizade: quando.amizade ?? 0 }))?.[0], para, `${de} > ${para}`);
     }
   }
   assert.deepEqual(Object.keys(PD.CRIATURAS).filter((id) => !vistos.has(id)), []);
+});
+
+test('toda criatura tem desenho, e toda família chega a Lendário', () => {
+  const fs = require('node:fs'), folhas = fs.readFileSync(`${__dirname}/../js/sprites.js`, 'utf8');
+  for (const id of Object.keys(PD.CRIATURAS)) assert.ok(folhas.includes(`'assets/sprites/${id}.png'`) && fs.existsSync(`${__dirname}/../assets/sprites/${id}.png`), id);
+  for (const [b, linha] of Object.entries(PD.LINHAS)) assert.ok(linha.some((id) => PD.CRIATURAS[id].estagio === 'lendario'), b);
+});
+
+test('essência muda a forma, segue na evolução e só vale com outro elemento', () => {
+  const p = pet('duelosso', { mochila: { chama: 2, essencia: 1 }, idade: 9999, vitorias: 5, amizade: 90 });
+  assert.equal(PD.usarItem(p, 'essencia').ok, false, 'sombra em quem já é de sombra');
+  assert.ok(PD.usarItem(p, 'chama').ok);
+  assert.deepEqual([p.mutacao, p.mochila], ['fogo', { chama: 1, essencia: 1 }]);
+  assert.match(PD.nomeDaForma(p), /Chamas Negras/);
+  assert.ok(PD.ataques(p.id, p.herdados).some((a) => a.id === 'herdado-fenixal'));
+  assert.equal(PD.usarItem(p, 'chama').ok, false, 'a mesma mutação não gasta outra');
+  assert.equal(p.mochila.chama, 1);
+  PD.ganhar(p, 'forca', 15);
+  PD.avancar(p, DIA + MIN);
+  assert.deepEqual([p.id, p.mutacao, PD.tinta(p).mutacao], ['retalhosso', 'fogo', 'fogo']);
+  assert.equal(PD.usarItem(pet('cranim', { mochila: { chama: 1 } }), 'chama').ok, false, 'bebê ainda não');
 });
 
 test('campeão espera até cumprir os requisitos', () => {
@@ -209,18 +225,19 @@ test('amizade: carinho conta até acabar o mimo, e descuido e acordar custam', (
 });
 
 test('forma rara começa em segredo e as pistas revelam um requisito por vez', () => {
-  const p = pet('solarion', { dex: ['ovo', 'solarion'] }), [rara, comum] = PD.ROTAS.solarion;
+  const p = pet('solarion', { dex: ['ovo', 'solarion'] }), [rara] = PD.ROTAS.solarion;
   const ocultos = () => PD.requisitosVisiveis(p, 'solarion', rara).filter((q) => q.oculto).length;
-  assert.deepEqual([ocultos(), PD.requisitosVisiveis(p, 'solarion', comum).some((q) => q.oculto)], [3, false]);
+  assert.equal(ocultos(), 3);
+  assert.ok(!PD.requisitosVisiveis(p, 'fornalux', PD.ROTAS.fornalux[0]).some((q) => q.oculto));
   assert.deepEqual([PD.buscarPista(p), PD.buscarPista(p)], [null, null]);
-  assert.deepEqual(PD.buscarPista(p), { para: 'celestiel', texto: '20 vitórias' });
+  assert.deepEqual(PD.buscarPista(p), { para: 'fenixal', texto: '10 vitórias' });
   assert.equal(ocultos(), 2);
   for (let i = 0; i < 6; i++) PD.buscarPista(p);
   assert.equal(ocultos(), 0);
   assert.equal(PD.buscarPista(p), null);
   assert.equal(p.contaPista, 0, 'sem segredo a conta não anda');
   assert.deepEqual(PD.renascer(p, DIA).pistas, p.pistas, 'as pistas são do jogador');
-  const outro = pet('silvarca', { dex: ['ovo', 'celestiel'] });
+  const outro = pet('silvarca', { dex: ['ovo', PD.ROTAS.silvarca[0][0]] });
   assert.ok(!PD.requisitosVisiveis(outro, 'silvarca', PD.ROTAS.silvarca[0]).some((q) => q.oculto), 'forma já descoberta não tem segredo');
 });
 
@@ -347,8 +364,9 @@ test('loja, mochila e cenários', () => {
   assert.deepEqual([p.moedas, p.energia, p.mochila], [25, 4, {}]);
   assert.equal(PD.usarItem(p, 'fruta').ok, false);
   p.mochila.elixir = 1;
-  assert.equal(PD.usarItem(p, 'elixir').ok, false);
-  assert.equal(p.mochila.elixir, 1);
+  const antes = p.amizade;
+  assert.ok(PD.usarItem(p, 'elixir').ok);
+  assert.equal(p.amizade, antes + 8);
   p.moedas = 80;
   PD.comprar(p, 'cenario', 'praia');
   PD.comprar(p, 'cenario', 'campo');
@@ -471,7 +489,9 @@ test('o último chefe dá também um ovo raro', () => {
 
 test('recrutar: só ferido, resposta certa acalma, errada irrita', () => {
   const p = pet('fornalux', { mochila: { fruta: 1 } }), folego = () => { b.t += PD.AVENTURA.folego * 60; };
-  const { batalha: b } = entrar(p, 'bosque'); // musgoto, Guardião: prefere fruta
+  const { batalha: b } = entrar(p, 'bosque'); 
+  const rival = b.rival.id, presente = Object.keys(PD.ITENS).find((i) => PD.TIPOS[PD.CRIATURAS[rival].tipo].presente === i) ?? 'fruta';
+  p.mochila = { [presente]: 1 };
   assert.equal(PD.puxarConversa(p, b).ok, false);
   b.rival.hp = Math.floor(b.rival.max / 2);
   const fala = PD.puxarConversa(p, b).msg;
@@ -482,9 +502,9 @@ test('recrutar: só ferido, resposta certa acalma, errada irrita', () => {
   folego(); PD.puxarConversa(p, b);
   assert.ok(PD.responder(p, b, b.fala.humor).certa);
   folego();
-  const r = PD.presentear(p, b, 'fruta');
+  const r = PD.presentear(p, b, presente);
   assert.ok(r.adorou);
-  assert.deepEqual([b.fim, p.aliados, p.aliado, p.mochila, p.aventura.bosque, p.vitorias], ['aliado', { musgoto: 1 }, 'musgoto', {}, 1, 0]);
+  assert.deepEqual([b.fim, p.aliados, p.aliado, p.mochila, p.aventura.bosque, p.vitorias], ['aliado', { [rival]: 1 }, rival, {}, 1, 0]);
   const { batalha: chefe } = entrar(Object.assign(p, { aventura: { bosque: 5 } }), 'bosque');
   chefe.rival.hp = 1;
   assert.equal(PD.puxarConversa(p, chefe).ok, false);
@@ -528,14 +548,13 @@ test('cada ovo tem o próprio sorteio, e o raro sempre traz variante', () => {
   for (let i = 0; i < 100; i++) assert.notEqual(nasce('raro', i / 100).variante, 'comum');
 });
 
-test('começar outro ovo gasta o do Ninho e mantém aliados e regiões', () => {
+test('a despedida deixa escolher o elemento e mantém aliados e regiões', () => {
   const p = pet('solarion', { poder: 60, ninho: { planta: 1, raro: 2 }, aliados: { musgoto: 2 }, aliado: 'musgoto', aventura: { bosque: 6 } });
   const n = PD.renascer(p, DIA, 'despedida', undefined, 'planta');
-  assert.deepEqual([n.ovo, n.ninho, n.aliados, n.aliado, n.aventura, n.heranca], ['planta', { raro: 2 }, { musgoto: 2 }, 'musgoto', { bosque: 6 }, 6]);
-  assert.equal(PD.renascer(p, DIA, 'despedida', undefined, 'fogo').ovo, 'comum');
-  const comum = PD.renascer(p, DIA), t = PD.trocarOvo(comum, 'raro', DIA);
-  assert.deepEqual([t.pet.ovo, t.pet.ninho, t.pet.geracao, t.pet.heranca], ['raro', { planta: 1, raro: 1 }, 2, 6]);
-  assert.equal(PD.trocarOvo(t.pet, 'raro', DIA).ok, false);
+  assert.deepEqual([n.ovo, n.ninho, n.aliados, n.aliado, n.aventura, n.heranca], ['planta', { planta: 1, raro: 2 }, { musgoto: 2 }, 'musgoto', { bosque: 6 }, 6]);
+  assert.deepEqual(PD.renascer(p, DIA, 'despedida', undefined, 'agua').ninho, { planta: 1, raro: 2 }, 'na despedida, qualquer elemento sai de graça');
+  assert.equal(PD.renascer(p, DIA).ovo, 'fogo', 'sem escolha, o elemento de quem partiu');
+  assert.deepEqual(PD.renascer(p, DIA, 'despedida', undefined, 'raro').ninho, { planta: 1, raro: 1 });
 });
 
 test('cenário da Aventura não se compra', () => {
@@ -578,4 +597,46 @@ test('na arena: recarga, esquiva na hora certa, contra-ataque e fim do tempo', (
   b = luta(); b.t = PD.BATALHA.dura * 60 - 1; b.eu.hp = 9000;
   PD.arena.passo(b);
   assert.deepEqual([b.fim, b.tempo], ['derrota', true], 'no fim do tempo vale a parte da vida');
+});
+
+// ---------- time na luta ----------
+const comTime = (...ids) => { const [p, ...resto] = ids.map((id, lugar) => pet(id, { lugar, poder: 40 })); p.equipe = resto; return p; };
+
+test('trocar no meio da luta: guarda a vida, gasta energia e muda os golpes', () => {
+  const p = comTime('fornalux', 'duelosso', 'gotim'), { batalha: b } = PD.novaBatalha(p, () => 0.5);
+  assert.deepEqual(PD.reservas(p, b).map((r) => r.lugar), [1], 'bebê não luta');
+  b.eu.hp = 7; b.rival.hp = b.rival.max = 9999;
+  assert.ok(PD.trocarNaLuta(p, b, 1).ok);
+  assert.deepEqual([b.eu.id, p.equipe[0].energia], ['duelosso', 4]);
+  assert.equal(PD.trocarNaLuta(p, b, 0).ok, false, 'é preciso esperar um pouco');
+  b.t += PD.BATALHA.esperaTroca * 60 + 1;
+  assert.ok(PD.trocarNaLuta(p, b, 0).ok);
+  assert.deepEqual([b.eu.id, b.eu.hp, p.energia], ['fornalux', 7, 4], 'volta com a vida que tinha, sem gastar de novo');
+  b.rival.hp = 1; golpe(b, 'rapido');
+  PD.concluir(p, b);
+  assert.deepEqual([b.fim, p.vitorias, p.equipe[0].vitorias], ['vitoria', 1, 1], 'todos os que entraram ganham');
+});
+
+test('quem cai dá lugar a outro, e a luta só acaba sem ninguém', () => {
+  const p = comTime('fornalux', 'duelosso'), { batalha: b } = PD.novaBatalha(p, () => 0.5);
+  const derrubar = () => { b.eu.hp = 1; b.rival.hp = b.rival.max = 99999; for (let i = 0; i < 6000 && !b.fim && !b.caiu; i++) PD.arena.passo(b); };
+  derrubar();
+  assert.ok(b.caiu && !b.fim);
+  assert.ok(PD.trocarNaLuta(p, b, 1).ok);
+  assert.equal(b.caiu, false);
+  derrubar();
+  assert.equal(b.fim, 'derrota');
+});
+
+test('treinador: o time entra um a um, e a primeira vitória dá a essência', () => {
+  const p = pet('fenixal', { poder: 180 }), { ok, batalha: b } = PD.novoDuelo(p, 'bosque');
+  assert.ok(ok);
+  const { time } = PD.TREINADORES.bosque, vistos = [];
+  for (let n = 0; n < time.length; n++) { vistos.push(b.rival.id); b.rival.hp = 1; golpe(b, 'rapido', 90); }
+  assert.deepEqual([vistos, b.fim], [time.map((q) => q.id), 'vitoria']);
+  const r = PD.concluir(p, b);
+  assert.equal(r.essencia, PD.ESSENCIAS[PD.REGIOES.bosque.elemento].item);
+  assert.equal(p.mochila[r.essencia], 1);
+  assert.equal(PD.treinador(p, 'bosque').vencido, 1);
+  assert.equal(PD.novoDuelo(p, 'costa').ok, false, 'região fechada');
 });

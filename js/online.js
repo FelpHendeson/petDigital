@@ -4,7 +4,7 @@
 (function (PD) {
   // Aumente "versao" e rode "npm run regras" ao mudar qualquer número que vale na batalha: o servidor precisa da mesma tabela.
   PD.ONLINE = {
-    versao: 2,
+    versao: 3,
     turnos: 1, // só dimensiona os sorteios que o servidor guarda com a luta. Hoje nenhuma conta depende deles
     prazo: 30, // minutos para terminar uma luta aberta
     premioAmigo: 20, // moedas pela primeira vitória do dia contra cada amigo
@@ -64,14 +64,15 @@
   const texto = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
   const cor = (v) => (Array.isArray(v) && v.length === 12 && v.every((n) => typeof n === 'number' && Number.isFinite(n)) ? v.map((n) => numero(n, -255, 255)) : null);
   const especies = (v) => (Array.isArray(v) ? [...new Set(v.filter((id) => tem(PD.CRIATURAS, id) && id !== 'ovo'))].slice(0, 2) : []);
+  const mutacao = (q) => (tem(PD.ESSENCIAS, q.mutacao) && !['ovo', 'bebe'].includes(PD.CRIATURAS[q.id].estagio) && PD.CRIATURAS[q.id].elemento !== q.mutacao ? q.mutacao : '');
   function limparRetrato(q) {
     if (!q || !tem(PD.CRIATURAS, q.id)) return null;
-    return { id: q.id, apelido: texto(q.nome, 12), ovo: tem(PD.OVOS, q.ovo) ? q.ovo : 'comum', variante: tem(PD.VARIANTES, q.variante) ? q.variante : 'comum', cor: cor(q.cor), poder: numero(q.poder, 0, 999), geracao: numero(q.geracao, 1, 9999) };
+    return { id: q.id, mutacao: mutacao(q), apelido: texto(q.nome, 12), ovo: tem(PD.OVOS, q.ovo) ? q.ovo : 'comum', variante: tem(PD.VARIANTES, q.variante) ? q.variante : 'comum', cor: cor(q.cor), poder: numero(q.poder, 0, 999), geracao: numero(q.geracao, 1, 9999) };
   }
   const TETOS = { energia: () => PD.MAX_ENERGIA, fome: () => PD.MAX, animo: () => PD.MAX, coco: () => PD.MAX, heranca: () => PD.REGRAS.herancaMax, calor: () => PD.REGRAS.calorMax, amizade: () => PD.AMIZADE.max, mimos: () => PD.AMIZADE.mimos, poder: (q) => PD.ESTAGIOS[PD.CRIATURAS[q.id].estagio].tetoPoder ?? 0 };
   function limparPet(q, agora) {
     if (!q || !tem(PD.CRIATURAS, q.id)) return null;
-    const limpo = { id: q.id, guardadoEm: agora };
+    const limpo = { id: q.id };
     for (const [k, v] of Object.entries(PD.novoPet(agora))) {
       if (PD.DO_JOGADOR.has(k) || k === 'id') continue;
       if (typeof v === 'number') limpo[k] = numero(q[k], 0, TETOS[k]?.(q) ?? 1e6, v);
@@ -82,7 +83,7 @@
     if (typeof q.amizade !== 'number') delete limpo.amizade;
     limpo.atributos = Object.fromEntries(Object.keys(PD.ATRIBUTOS).map((a) => [a, Math.floor(numero(q.atributos?.[a], 0, 999))]));
     return PD.completar(Object.assign(limpo, {
-      ovo: tem(PD.OVOS, q.ovo) ? q.ovo : 'comum', variante: tem(PD.VARIANTES, q.variante) ? q.variante : 'comum',
+      mutacao: mutacao(q),       ovo: tem(PD.OVOS, q.ovo) ? q.ovo : 'comum', variante: tem(PD.VARIANTES, q.variante) ? q.variante : 'comum',
       bebe: PD.CRIATURAS[q.bebe]?.estagio === 'bebe' ? q.bebe : 'gotim', apelido: texto(q.apelido, 12), cor: cor(q.cor), herdados: especies(q.herdados),
       pais: Array.isArray(q.pais) && q.pais.length === 2 ? q.pais.map((n) => texto(n, 12)) : null, geracao: numero(q.geracao, 1, 9999),
       nascidoEm: numero(q.nascidoEm, 0, agora, agora), descansaAte: numero(q.descansaAte, 0, agora + PD.EQUIPE.descansoFilhote * 3600000),
@@ -104,7 +105,7 @@
   function embrulhar(p, qual) {
     if (qual.tipo === 'pet') {
       const g = p.equipe[qual.i];
-      if (!g) return nao('Esse pet não está na Equipe.');
+      if (!g) return nao('Esse pet não está no Time.');
       if (g.viagem) return nao(`${PD.nomeDe(g)} está em expedição.`);
       p.equipe.splice(qual.i, 1);
       contas(p, g, 1); // as conquistas são de quem criou: não vão embora com o pet, nem vêm com o dos outros
@@ -115,11 +116,12 @@
     if (!--onde[qual.id]) delete onde[qual.id];
     return sim('', { pacote: { tipo: qual.tipo, id: qual.id } });
   }
-  // Nunca recusa: com a equipe cheia, quem chega fica além das vagas, e nada se perde.
+  // Nunca recusa: com o time cheio, quem chega fica além das vagas, e nada se perde.
   function desembrulhar(p, bruto, agora) {
     const k = limparPacote(bruto, agora);
     if (!k) return null;
     if (k.tipo === 'pet') {
+      k.pet.lugar = PD.vagaLivre(p);
       p.equipe.push(k.pet);
       contas(p, k.pet, -1);
       PD.anotarForma({ id: k.pet.id, variante: k.pet.variante, dex: p.dex, dexVariantes: p.dexVariantes });

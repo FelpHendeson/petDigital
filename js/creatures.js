@@ -74,6 +74,7 @@
     contra: 0.5, contraDura: 2.5, // força a mais no golpe seguinte a uma esquiva na hora certa, e por quanto tempo vale
     paralisa: 1.1,
     entreTiros: 1.6, // golpes que voam, o próprio e os herdados, esperam ao menos isto um do outro
+    entrada: 0.8, esperaTroca: 4, duraPorPet: 45, // segundos: proteção de quem entra, espera entre trocas, tempo a mais por pet do treinador
     dano: 0.32, queima: 0.03, cura: 0.1, // tamanho de todo dano; partes da vida que o fogo tira por segundo e que a cura devolve
     forcaRival: 0.92, avisoRival: 1.7, // força dos golpes do rival; quanto ele demora a mais para preparar cada um
     ia: [[1.5, 0.2, 0.2], [1.4, 0.27, 0.15], [1.35, 0.33, 0.12], [1.3, 0.38, 0.1], [1.25, 0.42, 0.08]], // do Novato à Fusão: pausa entre golpes, reflexo, erro de mira
@@ -136,6 +137,127 @@
     ['umbravo', 'Umbravo', 'fusao', 'sombra', 'glitch', 178, 'Abismo Faminto'],
   ].map(([id, nome, estagio, elemento, tipo, base, golpe]) => [id, { nome, estagio, elemento, tipo, base, golpe }]));
 
+  // Famílias que se dividem em três caminhos no Campeão, cada um puxado por um atributo.
+  // elemento, [bebê, novato], depois atributo: [Campeão, Supremo, Lendário]. Tudo em "Nome/Golpe próprio"; o id sai do nome.
+  const FAMILIAS = [
+    ['sombra', ['Cranim/Dentinho', 'Ossito/Osso Voador'], {
+      forca: ['Duelosso/Corte Duplo', 'Retalhosso/Dança das Lâminas', 'Ossoberano/Juízo das Duas Espadas'],
+      defesa: ['Escudosso/Pancada de Escudo', 'Baluosso/Muralha de Ossos', 'Catacumbro/Portão da Cripta'],
+      mente: ['Cajadosso/Fogo-Fátuo', 'Necrosso/Mãos do Além', 'Lichtar/Réquiem Eterno'] }],
+    ['sombra', ['Morcim/Guincho', 'Morcegui/Mordidinha'], {
+      forca: ['Presanoite/Presas Cruéis', 'Vampirro/Garra Escarlate', 'Draculor/Lua de Sangue'],
+      defesa: ['Gargulito/Asa de Pedra', 'Gargulorde/Queda da Torre', 'Catedragor/Sino da Meia-Noite'],
+      mente: ['Hipnoite/Olhar Hipnótico', 'Condenoite/Enxame Sombrio', 'Nosferion/Noite sem Fim'] }],
+    ['fogo', ['Lobrim/Fagulha', 'Lobrasa/Uivo Quente'], {
+      forca: ['Presardente/Mordida em Brasa', 'Fenrubro/Fúria da Alcateia', 'Fenragnar/Presa do Fim'],
+      defesa: ['Lobarmado/Ombrada de Ferro', 'Lobastião/Forja Viva', 'Cerberor/Três Bocas de Fogo'],
+      agilidade: ['Correbrasa/Trilha de Fogo', 'Rastrofogo/Rasante Ígneo', 'Cometor/Cauda de Cometa'] }],
+    ['fogo', ['Dracim/Bafinho', 'Dracito/Sopro Curto'], {
+      forca: ['Dracorte/Garra Flamejante', 'Dragoflama/Rugido de Fogo', 'Dragomante/Fúria do Dragão'],
+      defesa: ['Dracasco/Escama Quente', 'Dracouraça/Couraça de Magma', 'Dracastelo/Fortaleza em Chamas'],
+      mente: ['Dracinza/Runa de Cinza', 'Dracomago/Selo Ígneo', 'Pirodraco/Sol em Miniatura'] }],
+    ['agua', ['Tubim/Borrifo', 'Tubarito/Nadadeira'], {
+      forca: ['Tubacerra/Serra de Dentes', 'Serratuba/Mandíbula de Aço', 'Megalodor/Boca do Oceano'],
+      defesa: ['Tubâncora/Âncora Girante', 'Ancorão/Casco de Navio', 'Abissâncora/Peso do Abismo'],
+      agilidade: ['Tubajato/Jato Certeiro', 'Torpedão/Torpedo Vivo', 'Tsunarão/Crista do Tsunami'] }],
+    ['agua', ['Polvim/Tintinha', 'Polvito/Ventosa'], {
+      forca: ['Polvoxe/Oito Socos', 'Octopunho/Chuva de Punhos', 'Krakenor/Abraço do Kraken'],
+      defesa: ['Polvelmo/Concha Dura', 'Polvoraça/Recife Vivo', 'Coralossus/Trono de Coral'],
+      mente: ['Polvomago/Bolha Arcana', 'Tintomante/Nuvem de Tinta', 'Abissábio/Segredo das Profundezas'] }],
+    ['planta', ['Cogum/Esporinho', 'Cogumito/Puf de Esporos'], {
+      forca: ['Cogusoco/Soco de Raiz', 'Cogumestre/Mil Palmas', 'Imperogum/Punho da Floresta'],
+      defesa: ['Cogutronco/Tronco Rolante', 'Cogufortim/Chapéu de Pedra', 'Micelion/Rede Eterna'],
+      mente: ['Esporim/Esporo Brilhante', 'Esporomante/Jardim dos Sonhos', 'Oraculogum/Visão da Mata'] }],
+    ['planta', ['Mantim/Patinha', 'Mantito/Foicinha'], {
+      forca: ['Foicim/Foice Verde', 'Ceifolha/Colheita', 'Mantishogum/Corte do Shogum'],
+      defesa: ['Cascafolha/Folha de Aço', 'Folharmada/Armadura de Casca', 'Jequitibug/Tronco Milenar'],
+      agilidade: ['Saltafolha/Bote Veloz', 'Ventolamina/Lâmina do Vento', 'Zefirantis/Vendaval de Pétalas'] }],
+    ['raio', ['Gatim/Estática', 'Faisgato/Arranhão'], {
+      forca: ['Garrovolt/Garra Elétrica', 'Tigravolt/Bote do Trovão', 'Raijaguar/Rugido da Tormenta'],
+      defesa: ['Gatarmado/Juba de Cobre', 'Leotrovão/Para-Raios', 'Leonimbus/Rei das Nuvens'],
+      agilidade: ['Gatuzap/Shuriken de Raio', 'Ninjarraio/Mil Sombras de Luz', 'Relampardo/Golpe Instantâneo'] }],
+    ['raio', ['Plugim/Bipe', 'Robotim/Parafuso'], {
+      forca: ['Britabot/Punho Pneumático', 'Brocatron/Broca Total', 'Titanvolt/Martelo de Plasma'],
+      defesa: ['Blindabot/Chapa Grossa', 'Tanquetron/Canhão Pesado', 'Fortaletron/Bateria de Cerco'],
+      mente: ['Antenabot/Onda Curta', 'Cerebrotron/Sobrecarga', 'Omnitron/Satélite Final'] }],
+    ['luz', ['Coelim/Pulinho', 'Coelito/Orelhada'], {
+      forca: ['Lançoelho/Estocada', 'Cavacoelho/Justa Lunar', 'Lunarthur/Lança da Lua Cheia'],
+      defesa: ['Escudoelho/Investida Santa', 'Paladoelho/Escudo Sagrado', 'Egidelho/Égide Celeste'],
+      agilidade: ['Saltaluz/Chute Brilhante', 'Luacrobata/Meia-Lua', 'Lebrestela/Chuva de Estrelas'] }],
+    ['luz', ['Potrim/Coicinho', 'Potrilux/Trote de Luz'], {
+      forca: ['Unicorte/Chifre Afiado', 'Unilança/Carga Radiante', 'Excalicorno/Espada do Amanhecer'],
+      defesa: ['Potrarmado/Casco Firme', 'Corcelmo/Barreira Dourada', 'Corcelestial/Carruagem do Sol'],
+      mente: ['Potromante/Estrela Guia', 'Auricorno/Prisma Solar', 'Pegasolar/Asas da Alvorada'] }],
+  ];
+  const semAcento = (nome) => nome.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase();
+  const TIPO_DO_ATRIBUTO = { forca: 'fera', agilidade: 'fera', defesa: 'guardiao', mente: 'glitch' };
+  const ESTAGIOS_DA_LINHA = ['bebe', 'novato', 'campeao', 'supremo', 'lendario'], BASES = { bebe: 5, novato: 20, campeao: 46, supremo: 89, lendario: 147 };
+
+  // O que cada estágio pede, depois que o Campeão já escolheu o caminho.
+  const PEDE = { campeao: (a) => ({ vitorias: 5, [a]: 15, amizade: 40 }), supremo: (a) => ({ vitorias: 10, [a]: 45, amizade: 70 }) };
+  // Rotas de evolução: { de: [[para, condições, 'rara'?]] }, testadas na ordem. "maior" é o atributo mais treinado entre os
+  // caminhos daquela forma. Vitórias contam só no estágio atual; atributos e amizade são os do pet e têm de caber no teto.
+  // Nas marcadas como "rara", os requisitos começam escondidos e aparecem com as pistas.
+  PD.ROTAS = {};
+  // Liga uma família: bebê > novato > um Campeão por atributo > Supremo > Lendário.
+  function ligar(bebe, novato, caminhos) {
+    PD.ROTAS[bebe] = [[novato, {}]];
+    const lista = Object.entries(caminhos);
+    PD.ROTAS[novato] = lista.map(([a, [campeao]]) => [campeao, lista.length > 1 ? { maior: a } : {}]);
+    for (const [a, [campeao, supremo, lendario]] of lista) {
+      PD.ROTAS[campeao] = [[supremo, PEDE.campeao(a)]];
+      PD.ROTAS[supremo] = [[lendario, PEDE.supremo(a), 'rara']];
+    }
+  }
+  ligar('fagulim', 'brasalto', { forca: ['magmoro', 'vulcanor', 'fenixal'], defesa: ['fornalux', 'solarion', 'fenixal'] });
+  ligar('gotim', 'marulho', { forca: ['gelurso', 'abissaur', 'leviatar'], defesa: ['marejao', 'glaciarca', 'leviatar'] });
+  ligar('brotim', 'musgoto', { forca: ['espinhaco', 'rosargo', 'arborion'], defesa: ['florumbra', 'silvarca', 'arborion'] });
+  ligar('zapim', 'faisquito', { agilidade: ['raiozil', 'trovanor', 'astravolt'] });
+  ligar('nevim', 'lumico', { mente: ['auralume', 'alvorel', 'celestiel'] });
+  ligar('sombrim', 'breuzim', { agilidade: ['penumbro', 'noturnix', 'umbralis'], mente: ['lodaco', 'eclipsor', 'umbralis'] });
+  for (const [elemento, base, caminhos] of FAMILIAS) {
+    const criar = (texto, nivel, tipo) => {
+      const [nome, golpe] = texto.split('/'), id = semAcento(nome), estagio = ESTAGIOS_DA_LINHA[nivel];
+      PD.CRIATURAS[id] = { nome, estagio, elemento, tipo, base: BASES[estagio], golpe };
+      return id;
+    };
+    const [bebe, novato] = base.map((t, i) => criar(t, i, TIPO_DO_ATRIBUTO[Object.keys(caminhos)[0]]));
+    ligar(bebe, novato, Object.fromEntries(Object.entries(caminhos).map(([a, formas]) => [a, formas.map((t, i) => criar(t, i + 2, TIPO_DO_ATRIBUTO[a]))])));
+  }
+  // Família: do bebê, tudo o que se alcança. PD.linhaDe diz de qual bebê uma forma vem ('' nas fusões e no ovo).
+  PD.LINHAS = {};
+  for (const [id, c] of Object.entries(PD.CRIATURAS)) {
+    if (c.estagio !== 'bebe') continue;
+    const formas = [id];
+    for (const de of formas) for (const [para] of PD.ROTAS[de] ?? []) if (!formas.includes(para)) formas.push(para);
+    PD.LINHAS[id] = formas;
+  }
+  PD.linhaDe = (id) => Object.keys(PD.LINHAS).find((b) => PD.LINHAS[b].includes(id)) ?? '';
+  PD.iniciais = (elemento) => Object.keys(PD.LINHAS).filter((b) => PD.CRIATURAS[b].elemento === elemento);
+  PD.ROTAS.ovo = Object.keys(PD.LINHAS).map((id) => [id, { sorteio: id }]);
+
+  // Mutação: uma essência de outro elemento muda o corpo do pet, dá a ele um golpe desse elemento e fica quando ele evolui.
+  // "golpe" é a criatura que empresta o golpe; "nomes", como a forma passa a se chamar.
+  PD.ESSENCIAS = {
+    fogo: { item: 'chama', golpe: 'fenixal' }, agua: { item: 'lagrima', golpe: 'leviatar' }, planta: { item: 'raiz', golpe: 'arborion' },
+    raio: { item: 'centelha', golpe: 'astravolt' }, luz: { item: 'pluma', golpe: 'celestiel' }, sombra: { item: 'essencia', golpe: 'umbralis' },
+  };
+  const NOMES_MUTACAO = {
+    'fogo sombra': 'das Chamas Negras', 'agua fogo': 'do Gêiser', 'fogo planta': 'da Mata em Brasa', 'fogo raio': 'do Plasma', 'fogo luz': 'da Chama Solar',
+    'agua planta': 'do Pântano', 'agua raio': 'da Tempestade', 'agua luz': 'da Aurora Boreal', 'agua sombra': 'das Profundezas', 'planta raio': 'da Floresta Elétrica',
+    'luz planta': 'da Primavera Eterna', 'planta sombra': 'dos Espinhos Negros', 'luz raio': 'do Raio Sagrado', 'raio sombra': 'do Trovão Negro', 'luz sombra': 'do Eclipse',
+  };
+  // Matriz de cor de cada mutação, no formato das variantes: tons claros vão para o elemento e os escuros quase não mudam.
+  PD.PELE_MUTANTE = {
+    fogo: [0.7, 0.35, 0.15, 10, 0.25, 0.4, 0, -8, 0.1, 0.1, 0.35, 0], agua: [0.2, 0.2, 0.05, 0, 0.2, 0.55, 0.15, 8, 0.25, 0.3, 0.6, 22],
+    planta: [0.3, 0.25, 0, 0, 0.3, 0.6, 0.15, 12, 0.1, 0.2, 0.35, 0], raio: [0.65, 0.4, 0, 14, 0.5, 0.45, 0, 4, 0.05, 0.1, 0.45, 0],
+    luz: [0.5, 0.3, 0.1, 50, 0.4, 0.35, 0.1, 44, 0.3, 0.3, 0.3, 26], sombra: [0.35, 0.15, 0.1, 0, 0.12, 0.25, 0.08, -6, 0.3, 0.25, 0.5, 18],
+  };
+  PD.nomeDaMutacao = (a, b) => NOMES_MUTACAO[[a, b].sort().join(' ')] ?? '';
+  PD.MUTACAO = { chefe: 1, revanche: 0.25, trilha: 0.04 }; // quantas o chefe dá na primeira vez; chances depois
+
+
+
   // Cada treino sobe um atributo. A soma dos quatro é o poder treinado do pet.
   PD.ATRIBUTOS = {
     forca: { nome: 'Força', treino: 'Soco no alvo', como: 'Pare o cursor no verde.' },
@@ -154,49 +276,6 @@
   PD.NO_CHAO = { minutos: 40, max: 3, moedas: [2, 4], item: 0.08, itens: ['fruta', 'bola'] };
   PD.PISTA = 3; // vitórias ou treinos perfeitos para descobrir um requisito de forma rara
 
-  // Rotas de evolução, na ordem em que são testadas: vale a primeira com todas as condições cumpridas.
-  // Rota sem condição é o caminho padrão. Vitórias, dieta e descuidos são só do estágio atual; atributos e
-  // amizade são os do pet. Os atributos pedidos numa rota têm de caber no teto do estágio.
-  // Nas marcadas como "rara", os requisitos começam escondidos e aparecem com as pistas.
-  PD.ROTAS = {
-    ovo: ['fagulim', 'gotim', 'nevim', 'brotim', 'zapim', 'sombrim'].map((id) => [id, { sorteio: id }]),
-    fagulim: [['breuzim', { faminto: true }], ['faisquito', { dieta: 'doce' }], ['brasalto', {}]],
-    gotim: [['breuzim', { faminto: true }], ['musgoto', { dieta: 'doce' }], ['brasalto', { dieta: 'carne' }], ['marulho', {}]],
-    nevim: [['breuzim', { faminto: true }], ['lumico', { dieta: 'doce' }], ['marulho', {}]],
-    brotim: [['breuzim', { faminto: true }], ['lumico', { dieta: 'doce' }], ['musgoto', {}]],
-    zapim: [['breuzim', { faminto: true }], ['brasalto', { dieta: 'carne' }], ['faisquito', {}]],
-    sombrim: [['lumico', { dieta: 'doce' }], ['marulho', { dieta: 'carne' }], ['breuzim', {}]],
-
-    brasalto: [['lodaco', { errosMin: 4 }], ['raiozil', { vitorias: 5, agilidade: 8 }], ['magmoro', { forca: 12 }], ['fornalux', {}]],
-    faisquito: [['lodaco', { errosMin: 4 }], ['auralume', { vitorias: 5, errosMax: 1, amizade: 30 }, 'rara'], ['magmoro', { forca: 12 }], ['raiozil', {}]],
-    musgoto: [['lodaco', { errosMin: 4 }], ['raiozil', { vitorias: 5, agilidade: 8 }], ['espinhaco', { forca: 12 }], ['florumbra', {}]],
-    marulho: [['lodaco', { errosMin: 4 }], ['gelurso', { vitorias: 5, forca: 8 }], ['espinhaco', { agilidade: 12 }], ['marejao', {}]],
-    lumico: [['penumbro', { errosMin: 4 }], ['gelurso', { defesa: 12 }], ['auralume', {}]],
-    breuzim: [['lodaco', { errosMin: 4 }], ['auralume', { vitorias: 5, errosMax: 0, amizade: 40 }, 'rara'], ['penumbro', {}]],
-
-    fornalux: [['solarion', { vitorias: 5, defesa: 15, amizade: 40, errosMax: 3 }], ['vulcanor', { vitorias: 5, forca: 15, errosMin: 4 }]],
-    magmoro: [['solarion', { vitorias: 5, amizade: 50, errosMax: 0 }, 'rara'], ['vulcanor', { vitorias: 5, forca: 25 }]],
-    raiozil: [['trovanor', { vitorias: 5, agilidade: 25, errosMax: 3 }], ['noturnix', { vitorias: 8, errosMin: 4 }]],
-    florumbra: [['silvarca', { vitorias: 5, defesa: 20, amizade: 40, errosMax: 3 }], ['rosargo', { vitorias: 5, forca: 15, errosMin: 4 }]],
-    espinhaco: [['trovanor', { vitorias: 8, agilidade: 25 }, 'rara'], ['rosargo', { vitorias: 5, forca: 20 }]],
-    marejao: [['glaciarca', { vitorias: 5, defesa: 25 }], ['abissaur', { vitorias: 5, forca: 20 }]],
-    gelurso: [['abissaur', { vitorias: 5, errosMin: 4 }], ['glaciarca', { vitorias: 5, defesa: 20 }]],
-    auralume: [['alvorel', { vitorias: 5, mente: 20, amizade: 45, errosMax: 3 }], ['noturnix', { vitorias: 5, errosMin: 4 }]],
-    penumbro: [['alvorel', { vitorias: 8, amizade: 60, errosMax: 0 }, 'rara'], ['noturnix', { vitorias: 5, agilidade: 20 }]],
-    lodaco: [['rosargo', { vitorias: 6, amizade: 40, errosMax: 0 }, 'rara'], ['eclipsor', { vitorias: 10, mente: 20 }]],
-
-    solarion: [['celestiel', { vitorias: 20, amizade: 90, errosMax: 0 }, 'rara'], ['fenixal', { vitorias: 10, forca: 50, amizade: 70, errosMax: 2 }]],
-    vulcanor: [['umbralis', { vitorias: 15, mente: 40, errosMin: 4 }, 'rara'], ['fenixal', { vitorias: 10, forca: 50, amizade: 70, errosMax: 2 }]],
-    trovanor: [['astravolt', { vitorias: 10, agilidade: 50, amizade: 70, errosMax: 2 }]],
-    silvarca: [['celestiel', { vitorias: 20, amizade: 90, errosMax: 0 }, 'rara'], ['arborion', { vitorias: 10, defesa: 50, amizade: 70, errosMax: 2 }]],
-    rosargo: [['umbralis', { vitorias: 15, mente: 40, errosMin: 4 }, 'rara'], ['arborion', { vitorias: 10, defesa: 50, amizade: 70, errosMax: 2 }]],
-    abissaur: [['leviatar', { vitorias: 10, forca: 50, amizade: 70, errosMax: 2 }]],
-    glaciarca: [['astravolt', { vitorias: 20, agilidade: 40 }, 'rara'], ['leviatar', { vitorias: 10, defesa: 50, amizade: 70, errosMax: 2 }]],
-    alvorel: [['celestiel', { vitorias: 10, mente: 50, amizade: 80, errosMax: 2 }]],
-    noturnix: [['astravolt', { vitorias: 20, agilidade: 40, errosMax: 0 }, 'rara'], ['umbralis', { vitorias: 10, mente: 50 }]],
-    eclipsor: [['celestiel', { vitorias: 20, amizade: 90, errosMax: 0 }, 'rara'], ['umbralis', { vitorias: 10, mente: 50 }]],
-  };
-
   // Fusão: os elementos dos dois pets dizem o que nasce. Todo par de elementos diferentes está em uma linha só.
   PD.FUSOES = {
     geiserion: [['agua', 'fogo'], ['agua', 'luz']],
@@ -207,11 +286,11 @@
     umbravo: [['sombra', 'agua'], ['sombra', 'planta'], ['sombra', 'raio']],
   };
   PD.EQUIPE = {
-    vagas: 5, // guardados, além do pet ativo
+    vagas: 5, // pets no time, contando o selecionado
     viagens: 2, // expedições ao mesmo tempo
     descansoFilhote: 24, // horas até os pais poderem ter outro
     passaVariante: 0.5, // chance de o filhote puxar a variante rara de um dos pais
-    puxaBebe: 0.45, // chance de nascer o bebê do elemento de cada um dos pais
+    puxaBebe: 0.45, // chance de nascer o inicial da família de cada um dos pais
     passaHerdado: 1 / 3, // chance de um pai passar um golpe que ele mesmo herdou, e não o próprio
     bonusElemento: 1.5, // moedas da expedição quando o elemento do pet vence o da região
   };
@@ -233,21 +312,23 @@
     dourada: { nome: 'Dourada', chance: 0.03, efeito: 'Ganha metade a mais de moedas em batalhas.', cor: [0.5, 0.7, 0.2, 10, 0.4, 0.55, 0.15, -8, 0.15, 0.2, 0.1, -10] },
   };
 
-  // Cada ovo tem o próprio sorteio: os números são o peso de cada bebê. O comum é o que todo pet deixa;
-  // os outros vêm da Aventura e esperam no Ninho. "cor" pinta a casca, como nas variantes.
-  const TODOS = { fagulim: 1, gotim: 1, nevim: 1, brotim: 1, zapim: 1, sombrim: 1 };
-  const deElemento = (nome, bebe, cor) => ({ nome, bebes: { ...TODOS, [bebe]: 15 }, cor });
+  // De cada ovo de elemento nasce um dos três iniciais dele, com a mesma chance. "cor" pinta a casca, como nas variantes.
+  // O "comum" só existe antes de o jogador escolher o elemento do primeiro ovo, e em jogos antigos.
+  const TODOS = Object.fromEntries(Object.keys(PD.LINHAS).map((id) => [id, 1]));
+  const deElemento = (elemento, cor) => ({ nome: `Ovo de ${PD.ELEMENTOS[elemento].nome}`, elemento, bebes: Object.fromEntries(PD.iniciais(elemento).map((id) => [id, 1])), cor });
   PD.OVOS = {
-    comum: { nome: 'Ovo comum', bebes: { fagulim: 1, gotim: 1, nevim: 1 } },
-    planta: deElemento('Ovo de Planta', 'brotim', [0.3, 0.4, 0, 0, 0.4, 0.6, 0, 30, 0.2, 0.2, 0.1, 0]),
-    agua: deElemento('Ovo de Água', 'gotim', [0.2, 0.2, 0, 0, 0.3, 0.5, 0, 20, 0.2, 0.4, 0.3, 50]),
-    raio: deElemento('Ovo de Raio', 'zapim', [0.6, 0.4, 0, 20, 0.5, 0.4, 0, 0, 0.1, 0.1, 0, 0]),
-    fogo: deElemento('Ovo de Fogo', 'fagulim', [0.4, 0.4, 0, 60, 0.4, 0.2, 0, -10, 0.2, 0.1, 0, 0]),
-    luz: deElemento('Ovo de Luz', 'nevim', [0.3, 0.3, 0, 110, 0.3, 0.3, 0, 100, 0.3, 0.3, 0, 60]),
-    sombra: deElemento('Ovo de Sombra', 'sombrim', [0.3, 0.2, 0, 10, 0.2, 0.1, 0, 0, 0.3, 0.4, 0, 40]),
-    familia: { nome: 'Ovo de família', bebes: TODOS }, // vem de dois pets da equipe; a cor da casca é a mistura deles
+    comum: { nome: 'Ovo comum', bebes: TODOS },
+    planta: deElemento('planta', [0.3, 0.4, 0, 0, 0.4, 0.6, 0, 30, 0.2, 0.2, 0.1, 0]),
+    agua: deElemento('agua', [0.2, 0.2, 0, 0, 0.3, 0.5, 0, 20, 0.2, 0.4, 0.3, 50]),
+    raio: deElemento('raio', [0.6, 0.4, 0, 20, 0.5, 0.4, 0, 0, 0.1, 0.1, 0, 0]),
+    fogo: deElemento('fogo', [0.4, 0.4, 0, 60, 0.4, 0.2, 0, -10, 0.2, 0.1, 0, 0]),
+    luz: deElemento('luz', [0.3, 0.3, 0, 110, 0.3, 0.3, 0, 100, 0.3, 0.3, 0, 60]),
+    sombra: deElemento('sombra', [0.3, 0.2, 0, 10, 0.2, 0.1, 0, 0, 0.3, 0.4, 0, 40]),
+    familia: { nome: 'Ovo de família', bebes: TODOS }, // vem de dois pets do time; a cor da casca é a mistura deles
     raro: { nome: 'Ovo raro', bebes: TODOS, variante: true, cor: [0, 0, 1, 30, 0.2, 0.3, 0.2, 40, 1, 0, 0, 20] },
   };
+  PD.ELEMENTOS_DE_OVO = Object.keys(PD.OVOS).filter((id) => PD.OVOS[id].elemento);
+  PD.PRECO_OVO = 40; // de elemento, para chocar mais um sem gastar os do Ninho
 
   // Usados pela Mochila. "usar" altera o pet e devolve false quando não faria efeito.
   PD.ITENS = {
@@ -255,8 +336,10 @@
     bola: { nome: 'Bola', preco: 20, efeito: 'Ânimo +2 e amizade +2, sem doce', usar: (p) => p.animo < PD.MAX && ((p.animo = Math.min(PD.MAX, p.animo + 2)), (p.minTriste = p.cAnimo = 0), PD.afeto(p, PD.AMIZADE.bola), true) },
     banquete: { nome: 'Banquete', preco: 30, efeito: 'Enche fome e ânimo', usar: (p) => (p.fome < PD.MAX || p.animo < PD.MAX) && ((p.fome = p.animo = PD.MAX), (p.minFome = p.minTriste = p.cFome = p.cAnimo = 0), true) },
     amuleto: { nome: 'Amuleto', preco: 45, efeito: 'Mais vida na próxima batalha', usar: (p) => !p.amuleto && (p.amuleto = true) },
-    elixir: { nome: 'Elixir', preco: 60, efeito: 'Apaga um descuido', usar: (p) => p.erros > 0 && (p.erros--, true) },
+    elixir: { nome: 'Elixir', preco: 60, efeito: 'Amizade +8', usar: (p) => p.amizade < PD.AMIZADE.max && (PD.afeto(p, 8), true) },
     prisma: { nome: 'Prisma', preco: 150, efeito: 'Muda a variante de cor', usar: (p) => PD.trocarVariante(p) },
+    ...Object.fromEntries([['chama', 'Chama do Olimpo', 'fogo'], ['lagrima', 'Lágrima do Oceano', 'agua'], ['raiz', 'Raiz do Mundo', 'planta'], ['centelha', 'Centelha do Trovão', 'raio'], ['pluma', 'Pluma da Aurora', 'luz'], ['essencia', 'Essência do Abismo', 'sombra']]
+      .map(([id, nome, elemento]) => [id, { nome, preco: 180, essencia: elemento, efeito: `Mutação de ${PD.ELEMENTOS[elemento].nome}`, usar: (p) => PD.mutar(p, elemento) }])),
   };
 
   PD.CENARIOS = {
@@ -276,20 +359,30 @@
   // "raros" só aparecem explorando uma região já vencida.
   PD.REGIOES = {
     bosque: { nome: 'Bosque Sussurrante', elemento: 'planta', cenario: 'bosque', poder: [14, 26], moedas: 9,
-      trilha: ['musgoto', 'lumico', 'faisquito', 'brasalto', 'espinhaco'], raros: ['breuzim'], chefe: { id: 'florumbra', poder: 30, variante: 'aurora' } },
+      trilha: ['penumbro', 'retalhosso', 'vampirro', 'necrosso', 'eclipsor'], raros: ['leviatar', 'draculor'], chefe: { id: 'florumbra', poder: 30, variante: 'aurora' } },
     costa: { nome: 'Costa das Marés', elemento: 'agua', cenario: 'praia', poder: [30, 44], moedas: 14,
-      trilha: ['marulho', 'lodaco', 'marejao', 'florumbra', 'gelurso'], raros: ['abissaur'], chefe: { id: 'abissaur', poder: 50, variante: 'cristal' } },
+      trilha: ['tubarito', 'polvito', 'marejao', 'tubacerra', 'gelurso'], raros: ['abissaur', 'polvelmo'], chefe: { id: 'abissaur', poder: 50, variante: 'cristal' } },
     serra: { nome: 'Serra do Trovão', elemento: 'raio', cenario: 'serra', poder: [50, 68], moedas: 20,
       trilha: ['faisquito', 'raiozil', 'auralume', 'gelurso', 'trovanor'], raros: ['astravolt'], chefe: { id: 'trovanor', poder: 78, variante: 'noturna' } },
     cratera: { nome: 'Cratera Rubra', elemento: 'fogo', cenario: 'vulcao', poder: [76, 100], moedas: 28,
-      trilha: ['brasalto', 'fornalux', 'magmoro', 'vulcanor', 'solarion'], raros: ['fenixal'], chefe: { id: 'vulcanor', poder: 112, variante: 'dourada' } },
+      trilha: ['lobrasa', 'dracorte', 'lobarmado', 'vulcanor', 'dragoflama'], raros: ['fenixal', 'fenrubro'], chefe: { id: 'vulcanor', poder: 112, variante: 'dourada' } },
     templo: { nome: 'Templo da Aurora', elemento: 'luz', cenario: 'templo', poder: [110, 142], moedas: 36,
       trilha: ['auralume', 'silvarca', 'glaciarca', 'solarion', 'alvorel'], raros: ['arborion', 'celestiel'], chefe: { id: 'celestiel', poder: 160, variante: 'dourada' } },
     vale: { nome: 'Vale do Eclipse', elemento: 'sombra', cenario: 'vale', poder: [155, 200], moedas: 45,
       trilha: ['penumbro', 'rosargo', 'trovanor', 'noturnix', 'eclipsor'], raros: ['leviatar', 'umbralis'], chefe: { id: 'umbralis', poder: 225, variante: 'noturna' } },
   };
+  // Um treinador por região, com um time que entra um de cada vez. "mutacao" é a essência que ele deu ao pet.
+  PD.TREINADORES = {
+    bosque: { nome: 'Lia das Folhas', fala: 'Meus pets cresceram neste bosque. Mostre os seus!', cor: '#4fa82e', time: [{ id: 'cogumito', poder: 20 }, { id: 'mantito', poder: 24 }] },
+    costa: { nome: 'Capitão Maré', fala: 'Aqui só navega quem sabe trocar na hora certa.', cor: '#3f9fd8', time: [{ id: 'tubacerra', poder: 38 }, { id: 'polvomago', poder: 44 }] },
+    serra: { nome: 'Teo Faísca', fala: 'Pisque e a luta acabou!', cor: '#e8b92e', time: [{ id: 'gatuzap', poder: 58 }, { id: 'antenabot', poder: 64 }, { id: 'garrovolt', poder: 70, mutacao: 'fogo' }] },
+    cratera: { nome: 'Rubra', fala: 'O calor daqui escolhe os fortes. E você?', cor: '#e8552e', time: [{ id: 'dracouraca', poder: 86 }, { id: 'rastrofogo', poder: 94 }, { id: 'fenrubro', poder: 104, mutacao: 'sombra' }] },
+    templo: { nome: 'Irmã Alba', fala: 'Que a luz mostre quem treinou de verdade.', cor: '#e8cf6a', time: [{ id: 'paladoelho', poder: 124 }, { id: 'auricorno', poder: 134 }, { id: 'lunarthur', poder: 148 }] },
+    vale: { nome: 'Conde Umbro', fala: 'Meu time não dorme há séculos.', cor: '#8a4fd8', time: [{ id: 'nosferion', poder: 178 }, { id: 'catacumbro', poder: 190 }, { id: 'ossoberano', poder: 210, mutacao: 'fogo' }] },
+  };
   PD.AVENTURA = {
     vidaChefe: 1.2, moedasChefe: 5, moedasRevanche: 1.5, // moedas: vezes o prêmio da região
+    moedasDuelo: [6, 2.5], // o treinador da região, na primeira vitória e depois
     ovoTrilha: 0.08, ovoRevanche: 0.25, raroRevanche: 0.05, raroExplorar: 0.15, // chances
     escuta: 0.5, // parte da vida a partir da qual o rival aceita conversar
     confianca: 3, paciencia: 2, nivelMax: 3,
