@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
-for (const f of ['creatures', 'engine', 'equipe', 'online']) require(`../js/${f}.js`);
+for (const f of ['creatures', 'engine', 'arena', 'equipe', 'online']) require(`../js/${f}.js`);
 const PD = globalThis.PD;
 const pasta = path.join(__dirname, '../supabase/migrations');
 const migracoes = fs.readdirSync(pasta).sort().map((f) => fs.readFileSync(path.join(pasta, f), 'utf8'));
@@ -49,36 +49,40 @@ test('servidor', { skip: !URL_PG && 'sem PG_TESTE' }, async (t) => {
   const receber = (quem, p) => { const e = estado(quem, p); return PD.abrirCorreio(p, e.perfil.id, e.correio, T); };
   const codigo = {};
 
-  await t.test('a luta refeita no servidor dá o mesmo resultado, sempre', () => {
+  await t.test('as contas do servidor dão o mesmo resultado, sempre', () => {
     let semente = 7;
     const sorte = () => (semente = (semente * 48271) % 2147483647) / 2147483647;
     const ids = Object.keys(PD.CRIATURAS).filter((id) => !['ovo', 'bebe'].includes(PD.CRIATURAS[id].estagio));
     const um = (l) => l[Math.floor(sorte() * l.length)];
     const casos = [], fins = { vitoria: 0, derrota: 0 };
-    for (let n = 0; n < 1500; n++) {
+    for (let n = 0; n < 600; n++) {
       const a = um(ids), perto = ids.filter((id) => PD.CRIATURAS[id].estagio === PD.CRIATURAS[a].estagio), b = um(perto);
-      const lutador = (id) => { const poder = PD.CRIATURAS[id].base + Math.floor(sorte() * 60); return { id, nome: '', variante: 'comum', herdados: sorte() < 0.5 ? [um(ids), um(ids)].filter((x, i, l) => l.indexOf(x) === i) : [], poder, max: Math.round(50 + poder * 1.5) }; };
-      const eu = lutador(a), rival = lutador(b), sorteios = Array.from({ length: 120 }, () => Math.floor(sorte() * 10000) / 10000);
-      const p = pet(a), luta = PD.batalhaOnline(p, { id: 'x', eu, rival, sorteios });
-      const moedas = p.moedas, habil = sorte();
-      while (!luta.fim) {
-        const pode = PD.ataques(a, eu.herdados).filter((g) => !g.falta && g.custo <= luta.eu.carga);
-        PD.golpear(p, luta, um(pode).id, habil * 0.6 + sorte() * 0.5, luta.rng);
-      }
+      const quase = () => Math.round((0.93 + sorte() * 0.26) * 100) / 100, perfil = () => ({ ataque: quase(), defesa: quase(), agilidade: quase(), tecnica: quase() });
+      const lutador = (id) => { const poder = PD.CRIATURAS[id].base + Math.floor(sorte() * 60); return { id, nome: '', variante: 'comum', herdados: sorte() < 0.5 ? [um(ids), um(ids)].filter((x, i, l) => l.indexOf(x) === i) : [], poder, max: Math.round(50 + poder * 1.5), ...(sorte() < 0.7 && { perfil: perfil() }) }; };
+      const eu = lutador(a), rival = lutador(b), jeito = { pausa: 0.3 + sorte() * 2, reflexo: sorte() * 0.7, erro: sorte() * 0.3 };
+      const p = pet(a), luta = PD.batalhaOnline(p, { id: 'x', eu, rival }, sorte);
+      const moedas = p.moedas;
+      luta.eu.ia = Object.assign(PD.arena.novaIa(luta.eu), jeito);
+      while (!luta.fim) PD.arena.passo(luta, PD.arena.pensar(luta, luta.eu, luta.rival, sorte));
       assert.equal(p.moedas, moedas, 'online, o prêmio é do servidor');
       fins[luta.fim]++;
-      casos.push(`(${n}, ${lit(eu)}, ${lit(rival)}, '{${sorteios}}'::float8[], ${lit(luta.jogadas)}, '${luta.fim}')`);
+      casos.push(`(${n}, ${lit(eu)}, ${lit(rival)}, ${lit({ t: luta.t, golpes: luta.registro })}, '${luta.fim}')`);
     }
-    assert.ok(fins.vitoria > 200 && fins.derrota > 200, JSON.stringify(fins));
-    assert.equal(admin(`select count(*) || ' ' || coalesce(min(n), -1) from (values ${casos.join(',')}) c (n, eu, ele, s, j, fim) where interno.simular(eu, ele, s, j) <> fim;`), '0 -1');
+    assert.ok(fins.vitoria > 100 && fins.derrota > 100, JSON.stringify(fins));
+    assert.equal(admin(`select count(*) || ' ' || coalesce(min(n), -1) from (values ${casos.join(',')}) c (n, eu, ele, j, fim) where interno.conferir(eu, ele, j, 90) <> fim;`), '0 -1');
   });
 
-  await t.test('jogada impossível, luta pela metade ou lixo valem derrota', () => {
-    const q = { id: 'brasalto', poder: 9999, max: 9999, herdados: [] }, fraco = { id: 'musgoto', poder: 1, max: 1, herdados: [] };
-    const simular = (j) => admin(`select interno.simular(${lit(q)}, ${lit(fraco)}, '{0.5,0.5}', ${j});`);
-    assert.equal(simular(lit([['rapido', 1]])), 'vitoria');
-    for (const j of [[['final', 1]], [['tecnica', 1]], [['herdado-ovo', 1]], [['x', 1]], [], [['rapido']], [['rapido', 'a']], ['rapido'], [[null, 1]], {}]) assert.equal(simular(lit(j)), 'derrota', JSON.stringify(j));
-    assert.equal(simular('null'), 'derrota');
+  await t.test('golpe impossível, cedo demais, luta pela metade ou lixo valem derrota', () => {
+    const q = { id: 'brasalto', poder: 9999, max: 9999, herdados: ['gotim'] }, fraco = { id: 'musgoto', poder: 1, max: 1, herdados: [] }, duro = { ...fraco, max: 9999 };
+    const conferir = (j, ele = fraco, s = 90) => admin(`select interno.conferir(${lit(q)}, ${lit(ele)}, ${j}, ${s});`);
+    const um = (...g) => ({ t: 60, golpes: [g] });
+    assert.equal(conferir(lit(um(20, 0, 'rapido', 0))), 'vitoria');
+    assert.equal(conferir(lit(um(20, 0, 'herdado-gotim', 1))), 'vitoria');
+    for (const j of [um(20, 0, 'final', 0), um(20, 0, 'tecnica', 0), um(20, 0, 'herdado-ovo', 0), um(20, 0, 'herdado', 0), um(20, 0, 'herdado-nevim', 0), um(20, 0, 'x', 0), um(20, 1, 'queima', 0), um(80, 0, 'rapido', 0), um(20, 2, 'rapido', 0), um(-1, 0, 'rapido', 0), um(20, 0, 'rapido'), um(20), um(null, 0, null, 0), { t: 60, golpes: [] }, { t: 1e9, golpes: [] }, { t: 60 }, { golpes: [] }, { t: 'a', golpes: [] }, { t: 60, golpes: ['rapido'] }, [], {}]) assert.equal(conferir(lit(j)), 'derrota', JSON.stringify(j));
+    assert.equal(conferir('null'), 'derrota');
+    assert.equal(conferir(lit({ t: 1200, golpes: [[20, 0, 'rapido', 0]] }), fraco, 5), 'derrota', 'a luta durou mais que o relógio');
+    const seguidos = (passo) => conferir(lit({ t: 5400, golpes: [0, 1, 2, 3].map((i) => [i * passo, 0, 'rapido', 0]) }), duro);
+    assert.deepEqual([seguidos(84), seguidos(60)], ['vitoria', 'derrota'], 'mais depressa que a recarga não vale');
   });
 
   await t.test('o app não alcança as tabelas, e sem conta nada responde', () => {
@@ -117,15 +121,22 @@ test('servidor', { skip: !URL_PG && 'sem PG_TESTE' }, async (t) => {
     const [bia] = estado('ana').amigos.filter((a) => a.codigo === codigo.bia);
     assert.equal(bia.pet.poder, 47 + 60 + 40, 'o poder para no que a espécie alcança');
     assert.deepEqual([bia.pet.herdados, bia.formas], [['gotim', 'nevim'], 1]);
+    assert.deepEqual(bia.pet.perfil, PD.NEUTRO, 'sem atributos, equilibrado');
+    const treinado = pet('raiozil', { poder: 60, atributos: { forca: 40, defesa: 0, agilidade: 13, mente: 7 } });
+    salvar('bia', treinado);
+    assert.deepEqual(estado('ana').amigos.find((a) => a.codigo === codigo.bia).pet.perfil, PD.atributosDeLuta(treinado));
   });
 
-  // Luta sempre com o golpe mais fraco e a mira dada.
-  function lutar(quem, p, amigo, mira, igual = false) {
+  // "vence" escolhe quem fica parado. O relógio do servidor é adiantado, porque aqui a luta não leva tempo.
+  function lutar(quem, p, amigo, vence, igual = false) {
     const r = rpc(quem, 'luta_abrir', PD.ONLINE.versao, amigo ?? null, igual);
     assert.ok(r.ok, r.msg);
     const b = PD.batalhaOnline(p, r);
-    while (!b.fim) PD.golpear(p, b, 'rapido', mira, b.rng);
-    return { r, b, f: rpc(quem, 'luta_fechar', r.id, b.jogadas) };
+    if (vence) Object.assign(b.rival, { golpes: [] });
+    b.eu.ia = Object.assign(PD.arena.novaIa(b.eu), { pausa: 0.5 });
+    while (!b.fim) PD.arena.passo(b, vence ? PD.arena.pensar(b, b.eu, b.rival, Math.random) : {});
+    admin(`update interno.lutas set aberta_em = aberta_em - interval '2 minutes' where id = '${r.id}';`);
+    return { r, b, luta: { t: b.t, golpes: b.registro }, f: rpc(quem, 'luta_fechar', r.id, { t: b.t, golpes: b.registro }) };
   }
 
   await t.test('batalha com amigo: prêmio só na primeira vitória do dia, e o amigo fica sabendo', () => {
@@ -146,7 +157,7 @@ test('servidor', { skip: !URL_PG && 'sem PG_TESTE' }, async (t) => {
     const igual = rpc('ana', 'luta_abrir', PD.ONLINE.versao, codigo.bia, true);
     assert.equal(igual.eu.poder, igual.rival.poder);
     admin(`update interno.lutas set aberta_em = now() - interval '1 hour' where id = '${igual.id}';`);
-    assert.equal(rpc('ana', 'luta_fechar', igual.id, um.b.jogadas).fim, 'derrota', 'fora do prazo');
+    assert.equal(rpc('ana', 'luta_fechar', igual.id, um.luta).fim, 'derrota', 'fora do prazo');
     assert.equal(rpc('bia', 'luta_fechar', um.r.id, []).ok, false, 'a luta é de quem abriu');
     salvar('caio', pet('ovo'));
     assert.equal(rpc('ana', 'luta_abrir', PD.ONLINE.versao, codigo.caio, false).ok, false, 'ovo não luta');

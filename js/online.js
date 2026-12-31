@@ -1,11 +1,11 @@
 // Amigos, batalhas, trocas, torneio e passos. Sem nada de tela, como engine.js e equipe.js.
-// Quem decide é o servidor (supabase/migrations): ele guarda os pedidos, sorteia as lutas e as refaz para
-// conferir o resultado. Tudo o que ele entrega chega pelo correio, em ordem e uma vez só.
+// Quem decide é o servidor (supabase/migrations): ele guarda os pedidos, escolhe os rivais das lutas e refaz
+// as contas do resultado. Tudo o que ele entrega chega pelo correio, em ordem e uma vez só.
 (function (PD) {
   // Aumente "versao" e rode "npm run regras" ao mudar qualquer número que vale na batalha: o servidor precisa da mesma tabela.
   PD.ONLINE = {
-    versao: 1,
-    turnos: 60, // sem vencedor até aqui, quem desafiou perde
+    versao: 2,
+    turnos: 1, // só dimensiona os sorteios que o servidor guarda com a luta. Hoje nenhuma conta depende deles
     prazo: 30, // minutos para terminar uma luta aberta
     premioAmigo: 20, // moedas pela primeira vitória do dia contra cada amigo
     amigos: 50, trocas: 3, // limites por pessoa
@@ -30,24 +30,23 @@
 
   // O que o servidor precisa saber das regras. Vai para a tabela interno.regras.
   PD.regrasOnline = () => ({
-    ...PD.ONLINE, torneio: PD.TORNEIO, carga: PD.CARGA_MAX, herancaMax: PD.REGRAS.herancaMax,
+    ...PD.ONLINE, torneio: PD.TORNEIO, batalha: PD.BATALHA, herancaMax: PD.REGRAS.herancaMax,
     tetos: ESTAGIOS.map((e) => PD.ESTAGIOS[e].tetoPoder ?? 0),
     criaturas: Object.fromEntries(Object.entries(PD.CRIATURAS).map(([id, c]) => [id, [ESTAGIOS.indexOf(c.estagio), c.elemento, c.tipo, c.base]])),
     elementos: Object.fromEntries(Object.entries(PD.ELEMENTOS).map(([id, e]) => [id, [e.vence, e.efeito ?? '']])),
     tipos: Object.fromEntries(Object.entries(PD.TIPOS).map(([id, t]) => [id, t.vence])),
-    // golpe: [carga que gasta, força, estágio a partir do qual existe]
-    golpes: Object.fromEntries(PD.ataques('gotim', ['fagulim']).map((a) => [a.de ? 'herdado' : a.id, [a.custo, a.mult, a.falta ? ESTAGIOS.findIndex((e) => PD.ESTAGIOS[e].nome === a.falta) : 0]])),
+    // golpe: [recarga em segundos, força, estágio a partir do qual existe, segundos até a primeira vez]
+    golpes: Object.fromEntries(PD.ataques('gotim', ['fagulim']).map((a) => [a.de ? 'herdado' : a.id, [a.recarga, a.mult, a.falta ? ESTAGIOS.findIndex((e) => PD.ESTAGIOS[e].nome === a.falta) : 0, a.inicio]])),
     variantes: Object.keys(PD.VARIANTES), ovos: Object.keys(PD.OVOS), itens: Object.keys(PD.ITENS),
   });
 
   // ---------- batalha ----------
-  // O servidor manda os dois lutadores e os números da sorte. A luta acontece aqui e a lista de jogadas volta
-  // para lá, onde é refeita com os mesmos números.
-  function batalhaOnline(p, r) {
+  // O servidor manda os dois lutadores. A luta acontece aqui, em tempo real, e volta para lá a lista do que acertou
+  // quem e quando: ele refaz as contas de dano e recusa golpe que não existe ou que saiu antes da recarga.
+  function batalhaOnline(p, r, rng = Math.random) {
     p.energia--;
-    const lado = (q) => ({ id: q.id, nome: q.nome, variante: PD.tinta(limparRetrato(q)), herdados: q.herdados, poder: q.poder, hp: q.max, max: q.max, carga: 1, queima: 0, escudo: false, fraco: 0, preso: false });
-    let i = 0;
-    return { online: r.id, torneio: !r.amigo, quem: r.quem, eu: lado(r.eu), rival: lado(r.rival), aliado: null, fim: null, jogadas: [], rng: () => r.sorteios[i++ % r.sorteios.length] };
+    const lado = (q) => ({ id: q.id, nome: q.nome, variante: PD.tinta(limparRetrato(q)), herdados: q.herdados, poder: q.poder, hp: q.max, max: q.max, queima: 0, escudo: false, fraco: 0, preso: false, perfil: { ...PD.NEUTRO, ...q.perfil } });
+    return PD.arena.entrar({ online: r.id, torneio: !r.amigo, quem: r.quem, eu: lado(r.eu), rival: lado(r.rival), aliado: null, fim: null }, rng);
   }
   // Só depois de o servidor confirmar. As moedas vêm pelo correio.
   function fimOnline(p, venceu) {
@@ -208,7 +207,7 @@
     responder: (codigo, aceita) => chamar('amigo_responder', { p_codigo: codigo, p_aceita: aceita }),
     remover: (codigo) => chamar('amigo_remover', { p_codigo: codigo }),
     abrirLuta: (amigo, igual) => chamar('luta_abrir', { p_versao: PD.ONLINE.versao, p_amigo: amigo ?? null, p_igual: !!igual }),
-    fecharLuta: (b) => chamar('luta_fechar', { p_id: b.online, p_jogadas: b.jogadas }),
+    fecharLuta: (b) => chamar('luta_fechar', { p_id: b.online, p_jogadas: { t: b.t, golpes: b.registro } }),
     ranking: (qual) => chamar('ranking', { p_qual: qual }),
     enviar: (e) => (e.acao === 'oferecer'
       ? chamar('troca_oferecer', { p_id: e.id, p_amigo: e.amigo, p_da: e.pacote, p_presente: e.presente })

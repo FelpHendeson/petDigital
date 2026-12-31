@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../js/creatures.js');
 require('../js/engine.js');
+require('../js/arena.js');
 require('../js/equipe.js');
 const PD = globalThis.PD;
 
@@ -107,7 +108,7 @@ test('golpe herdado conta com o elemento de quem o passou', () => {
     const { batalha: b } = PD.novaBatalha(p, () => 0);
     Object.assign(b.rival, { id: 'magmoro', hp: 9999, max: 9999 });
     p.energia = 5;
-    return PD.golpear(p, b, qual, 0.5, () => 0).meu.dano;
+    return PD.atacar(b.eu, b.rival, b.eu.golpes.find((g) => g.id === qual), 1).dano;
   };
   assert.ok(luta('herdado-marejao') > luta('especial')); // água vence fogo
 });
