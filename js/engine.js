@@ -768,6 +768,14 @@
     return sim(id ? `${PD.CRIATURAS[id].nome} vai acompanhar ${nomeDe(p)}.` : 'Ninguém vai junto.');
   }
 
+  // ---------- recomeçar do zero ----------
+  // Um jogo como o de quem acabou de instalar. Só fica o que não é progresso: som, avisos e ritmo, e as marcas que
+  // impedem contar duas vezes o que veio de fora (cartas do servidor, trocas a confirmar e passos já lidos).
+  function recomecar(p, agora, rng) {
+    const novo = novoPet(agora, undefined, rng), { correio, envios, passos, opcoes } = posses(p);
+    return Object.assign(novo, { velocidade: p.velocidade, correio, envios, passos: { ...novo.passos, dias: passos.dias }, opcoes: { ...opcoes, tutorial: [] } });
+  }
+
   // ---------- escolha do ovo ----------
   // O jogador escolhe só o elemento: qual dos três iniciais vem dentro é sorteio.
   const faltaEscolher = (p) => jogoNovo(p) && p.ovo === 'comum';
@@ -980,7 +988,7 @@
   Object.assign(PD, {
     posses, lembrar, anotarForma, tinta, corDe, chanceBebe, regiao, regioesVencidas, proximoRival, novaAventura, podeConversar, puxarConversa, responder, presentear, PRESENTEAVEIS,
     golpeAliado, escolherAliado, escolherOvo, faltaEscolher, mutar, nomeDaForma, reservas, podeTrocar, trocarNaLuta, noLugar, treinador, novoDuelo,
-    VERSAO_SALVO, temPresente, pegarPresente, novasConquistas, jogoNovo, poderTotal,
+    VERSAO_SALVO, temPresente, pegarPresente, novasConquistas, jogoNovo, recomecar, poderTotal,
     distribuir, completar, ganhar, atributosDeLuta, afeto, nivelAmizade, acariciar, buscarPista, temSegredo, requisitosVisiveis,
     migrar, nomeDe, tempos, visitar, requisitos, rotaAtual, rotaDaMeta, marcarMeta, pegarAchado, trocarMissao, ataques, herancaDe, vantagemElemento, vantagemTipo, comprar, usarItem, missoesDoDia, contar, prever,
     MAX, MAX_ENERGIA, novoPet, avancar, dormindo, noite, acordar, aquecer,

@@ -38,6 +38,8 @@ O app consulta o GitHub para saber se há versão nova. Como em qualquer acesso 
 
 ## Apagar os dados
 
+Para apagar só o jogo, abra Ajustes e "Apagar progresso". O jogo do aparelho e o salvo na nuvem são trocados por um novo, e a conta e o perfil online continuam.
+
 No jogo, abra Ajustes, Conta e "Excluir conta". A conta, o jogo salvo na nuvem e o perfil online são apagados de vez. O pet do aparelho continua nele até você desinstalar o app.
 
 ## Contato

@@ -113,3 +113,26 @@ test('acesso vencido é renovado uma vez só, mesmo com pedidos juntos', async (
 test('compara versões do app', () => {
   assert.deepEqual([PD.maisNova('v4.1', '4.0'), PD.maisNova('v4.0', '4.0'), PD.maisNova('v3.9', '4.0'), PD.maisNova('4.10', '4.9'), PD.maisNova('4.0.1', '4.0')], [true, false, false, true, true]);
 });
+
+test('recomeçar troca o jogo da nuvem, mesmo que outro aparelho tenha gravado, e o antigo não volta', async () => {
+  await comecar();
+  await nuvem.gravar({ versao: 3, id: 'gotim' });
+  outroAparelho({ versao: 3, id: 'marulho' });
+  assert.equal(await nuvem.substituir({ versao: 3, id: 'ovo' }), true);
+  assert.equal(linha.pet.id, 'ovo');
+  assert.equal(nuvem.comparar(await nuvem.ler(), true), 'igual');
+});
+
+test('recomeçar sem rede ou com a nuvem mais nova não muda nada', async () => {
+  await comecar();
+  await nuvem.gravar({ versao: 3, id: 'gotim' });
+  outroAparelho({ versao: 3, id: 'marulho' });
+  const original = globalThis.fetch;
+  globalThis.fetch = (url, o) => (o.method === 'PATCH' ? Promise.reject(new TypeError('caiu')) : original(url, o));
+  await assert.rejects(nuvem.substituir({ versao: 3, id: 'ovo' }), { tipo: 'rede' });
+  globalThis.fetch = original;
+  assert.equal(await nuvem.gravar({ versao: 3, id: 'gotim' }), false, 'continua sem passar por cima do outro aparelho');
+  outroAparelho({ versao: 999, id: 'futuro' });
+  assert.equal(await nuvem.substituir({ versao: 3, id: 'ovo' }), false);
+  assert.equal(linha.pet.id, 'futuro');
+});

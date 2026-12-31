@@ -43,6 +43,7 @@ O APK é anexado sozinho alguns minutos depois de uma release ser publicada. Cad
 - **Torneio**: três lutas por dia, de segunda a domingo. O ranque da semana rende moedas e um troféu.
 - **Passos**: no Android, cada 500 passos viram 1 de energia, mesmo com o jogo fechado.
 - **Ritmo**: em Ajustes, o modo Rápido faz o tempo correr 12 vezes mais.
+- **Recomeçar**: em Ajustes, Apagar progresso limpa o jogo do celular e o da nuvem e volta à escolha do primeiro ovo. Conta, amigos e troféus continuam.
 
 O tempo passa também com o app fechado.
 
