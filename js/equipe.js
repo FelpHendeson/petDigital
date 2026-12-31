@@ -1,5 +1,5 @@
-// Equipe: pets guardados, fusão, filhotes e expedições. Sem nada de tela, como engine.js.
-// O pet ativo continua sendo o próprio jogo salvo; os outros esperam em "equipe", só com o que é deles.
+// Time: até cinco pets vivos ao mesmo tempo, fusão, filhotes e expedições. Sem nada de tela, como engine.js.
+// O pet selecionado é o próprio jogo salvo; os outros ficam em "equipe", só com o que é deles. "lugar" é o canto de cada um na casa.
 (function (PD) {
   const HORA = 3600000, E = PD.EQUIPE;
   const DO_JOGADOR = new Set([...Object.keys(PD.posses()), 'dex', 'velocidade', 'versao']);
@@ -9,48 +9,60 @@
   const forma = (p) => PD.CRIATURAS[p.id];
   const ESTAGIOS = Object.keys(PD.ESTAGIOS);
   const chegouA = (p, estagio) => ESTAGIOS.indexOf(forma(p).estagio) >= ESTAGIOS.indexOf(estagio);
+  const doente = (p) => nao(`${PD.nomeDe(p)} está doente. Dê remédio primeiro.`);
   const espera = (g) => (g.viagem ? nao(`${PD.nomeDe(g)} está em expedição.`) : sim());
 
-  // ---------- guardar e trocar ----------
-  // Guardado, o tempo não passa: não sente fome, não adoece, não evolui e não vai embora. Só descansa.
-  const guardar = (p, agora) => ({ ...separar(p, false), guardadoEm: agora });
-  function voltar(dono, g, agora) {
-    const { guardadoEm, viagem, ...bicho } = g;
-    const min = Math.max(0, (agora - guardadoEm) / 60000) * dono.velocidade;
-    return {
-      ...separar(dono, true), ...bicho,
-      energia: Math.min(PD.MAX_ENERGIA, bicho.energia + Math.floor(min / PD.REGRAS.energia)),
-      recupera: Math.max(0, bicho.recupera - Math.floor(min)),
-      docesSeguidos: Math.max(0, bicho.docesSeguidos - Math.floor(min / 60)),
-      acordadoAte: 0, relogio: agora, visto: agora,
-    };
+  // ---------- o time ----------
+  // Um pet do time com as coisas do jogador à mão, para as regras que precisam delas. As listas são as mesmas do dono.
+  // Só o selecionado acha coisas no chão.
+  const comoDono = (dono, g) => ({ ...separar(dono, true), achados: { n: PD.NO_CHAO.max, min: 0 }, equipe: [], ...g });
+  // Troca quem está selecionado sem criar outro jogo salvo.
+  function vestir(p, g) {
+    for (const k of Object.keys(p)) if (!DO_JOGADOR.has(k)) delete p[k];
+    return Object.assign(p, g);
   }
-  // Doente não pode ser guardado: a doença ficaria parada no tempo.
-  const podeGuardar = (p) => (p.doente ? nao(`${PD.nomeDe(p)} está doente. Dê remédio primeiro.`) : sim());
-
-  function trocarPet(p, i, agora) {
-    const g = p.equipe[i];
-    for (const pode of [podeGuardar(p), espera(g)]) if (!pode.ok) return pode;
-    const pet = voltar(p, g, agora);
-    pet.equipe = p.equipe.map((q, k) => (k === i ? guardar(p, agora) : q));
-    return sim(g.id === 'ovo' ? 'O ovo está com você.' : `${PD.nomeDe(g)} está com você!`, { pet });
-  }
-
-  const temVaga = (p) => p.equipe.length < E.vagas;
-  function podeAbrirOvo(p) {
-    if (p.id === 'ovo') return nao('Já tem um ovo chocando.');
-    if (!temVaga(p)) return nao('A equipe está cheia.');
-    return podeGuardar(p);
-  }
-  // Guarda o pet ativo e começa outro ovo. É uma família nova: geração 1 e sem herança.
-  function chocarOutro(p, ovo, agora, rng) {
-    const pode = podeAbrirOvo(p);
+  function selecionar(p, i) {
+    const g = p.equipe[i], pode = espera(g);
     if (!pode.ok) return pode;
-    if (ovo !== 'comum' && !p.ninho[ovo]) return nao('Você não tem esse ovo.');
-    const pet = PD.novoPet(agora, { ...p, geracao: 0, heranca: 0 }, rng, ovo);
-    if (ovo !== 'comum' && !--pet.ninho[ovo]) delete pet.ninho[ovo];
-    pet.equipe.push(guardar(p, agora));
-    return sim(`${PD.nomeDe(p)} foi descansar. Um ovo novo chegou!`, { pet });
+    p.equipe[i] = separar(p, false);
+    vestir(p, g);
+    return sim(g.id === 'ovo' ? 'Este é o ovo.' : `${PD.nomeDe(g)} está com você!`);
+  }
+  // O tempo passa para todos. Cada acontecimento vem com o "lugar" de quem o viveu. Em expedição ele só descansa.
+  function avancarTime(p, agora) {
+    const eventos = PD.avancar(p, agora).map((e) => ({ ...e, lugar: p.lugar }));
+    for (const g of p.equipe) {
+      if (g.viagem) {
+        g.cEnergia += Math.max(0, agora - g.relogio) / 60000 * p.velocidade;
+        g.energia = Math.min(PD.MAX_ENERGIA, g.energia + Math.floor(g.cEnergia / PD.REGRAS.energia));
+        g.cEnergia %= PD.REGRAS.energia;
+        g.relogio = g.visto = agora;
+        continue;
+      }
+      const v = comoDono(p, g);
+      eventos.push(...PD.avancar(v, agora).map((e) => ({ ...e, lugar: g.lugar })));
+      Object.assign(g, separar(v, false));
+    }
+    return eventos;
+  }
+
+  const temVaga = (p) => p.equipe.length + 1 < E.vagas;
+  const vagaLivre = (p) => { let n = 0; while (PD.noLugar(p, n)) n++; return n; };
+  const podeAbrirOvo = (p) => (temVaga(p) ? sim() : nao(`O time já tem ${E.vagas} pets.`));
+  // Os ovos do Ninho não custam nada; sem eles, qualquer elemento sai por PD.PRECO_OVO.
+  const precoDoOvo = (p, ovo) => (p.ninho[ovo] ? 0 : PD.OVOS[ovo]?.elemento ? PD.PRECO_OVO : null);
+  // Põe mais um ovo na casa e o seleciona. É uma família nova: geração 1 e sem herança.
+  function chocarOutro(p, ovo, agora, rng) {
+    const pode = podeAbrirOvo(p), preco = precoDoOvo(p, ovo);
+    if (!pode.ok) return pode;
+    if (preco === null) return nao('Você não tem esse ovo.');
+    if (p.moedas < preco) return nao(`Faltam ${preco - p.moedas} moedas.`);
+    p.moedas -= preco;
+    if (!preco && !--p.ninho[ovo]) delete p.ninho[ovo];
+    const novo = separar(PD.novoPet(agora, { ...p, geracao: 0, heranca: 0, lugar: vagaLivre(p) }, rng, ovo), false);
+    p.equipe.push(separar(p, false));
+    vestir(p, novo);
+    return sim(`${PD.OVOS[ovo].nome} na casa! Aqueça para chocar mais depressa.`);
   }
 
   // ---------- fusão ----------
@@ -59,7 +71,7 @@
   function podeFundir(p, g) {
     for (const q of [p, g]) if (!fundivel(q)) return nao(`${PD.nomeDe(q)} precisa ser Supremo ou Lendário.`);
     if (!formaDaFusao(p, g)) return nao('Precisam ser de elementos diferentes.');
-    return p.doente ? podeGuardar(p) : espera(g);
+    return p.doente ? doente(p) : espera(g);
   }
   // A variante mais rara das duas prevalece.
   const maisRara = (...variantes) => variantes.filter((v) => v !== 'comum').sort((a, b) => PD.VARIANTES[a].chance - PD.VARIANTES[b].chance)[0] ?? 'comum';
@@ -72,7 +84,7 @@
     pet.equipe.splice(i, 1);
     for (const q of [g, p]) PD.lembrar(pet, q, 'fusão', agora);
     Object.assign(pet, {
-      id, variante: maisRara(p.variante, g.variante), cor: null, herdados: [p.id, g.id], pais: [PD.nomeDe(p), PD.nomeDe(g)], apelido: '', meta: '',
+      id, variante: maisRara(p.variante, g.variante), cor: null, mutacao: '', herdados: [p.id, g.id], pais: [PD.nomeDe(p), PD.nomeDe(g)], apelido: '', meta: '',
       poder: poderDaFusao(p, g), atributos: PD.distribuir(poderDaFusao(p, g), Object.fromEntries(Object.keys(PD.ATRIBUTOS).map((a) => [a, p.atributos[a] + g.atributos[a]]))), amizade: Math.max(p.amizade, g.amizade),
       heranca: Math.max(p.heranca, g.heranca), geracao: Math.max(p.geracao, g.geracao),
       totalVitorias: somar('totalVitorias'), totalBatalhas: somar('totalBatalhas'), treinos: somar('treinos'), nascidoEm: agora,
@@ -105,19 +117,18 @@
     const vivo = Math.min(1.8, 0.95 / Math.max(...m.map((v, k) => (k % 4 < 3 ? Math.abs(v - cinza[k % 4]) : 0))));
     return m.map((v, k) => Math.round((cinza[k % 4] + (v - cinza[k % 4]) * vivo) * luz * 100) / 100);
   }
-  const bebeDo = (elemento) => Object.keys(PD.CRIATURAS).find((id) => PD.CRIATURAS[id].estagio === 'bebe' && PD.CRIATURAS[id].elemento === elemento);
 
   function podeTerFilhote(p, g, agora) {
-    if (!temVaga(p)) return nao('A equipe está cheia: o ovo precisa de um lugar.');
+    if (!temVaga(p)) return nao('O time está cheio: o ovo precisa de um lugar.');
     for (const q of [p, g]) {
       if (!chegouA(q, 'campeao')) return nao(`${PD.nomeDe(q)} precisa ser Campeão ou mais.`);
       if (q.descansaAte > agora) return nao(`${PD.nomeDe(q)} teve um filhote há pouco e está de descanso.`);
     }
-    return p.doente ? podeGuardar(p) : espera(g);
+    return p.doente ? doente(p) : espera(g);
   }
   const herancaDoFilhote = (a, b) => Math.floor((PD.herancaDe(a) + PD.herancaDe(b)) / 4);
 
-  // Os pais ficam. O ovo vai para a equipe e só começa a chocar quando for o ativo.
+  // Os pais ficam, e o ovo ocupa um lugar do time.
   function terFilhote(p, i, agora, rng = Math.random) {
     const g = p.equipe[i], pode = podeTerFilhote(p, g, agora);
     if (!pode.ok) return pode;
@@ -125,11 +136,11 @@
     const raras = [p, g].map((q) => q.variante).filter((v) => v !== 'comum');
     if (raras.length && rng() < E.passaVariante) ovo.variante = raras[Math.floor(rng() * raras.length)];
     const sorte = rng();
-    if (sorte < E.puxaBebe * 2) ovo.bebe = bebeDo(forma(sorte < E.puxaBebe ? p : g).elemento);
+    if (sorte < E.puxaBebe * 2) ovo.bebe = PD.linhaDe((sorte < E.puxaBebe ? p : g).id) || ovo.bebe;
     const golpe = (q) => (q.herdados.length && rng() < E.passaHerdado ? q.herdados[Math.floor(rng() * q.herdados.length)] : q.id);
-    Object.assign(ovo, { cor: misturarCores(p, g), herdados: [...new Set([golpe(p), golpe(g)])], pais: [PD.nomeDe(p), PD.nomeDe(g)], heranca: herancaDoFilhote(p, g) });
+    Object.assign(ovo, { cor: misturarCores(p, g), herdados: [...new Set([golpe(p), golpe(g)])], lugar: vagaLivre(p), pais: [PD.nomeDe(p), PD.nomeDe(g)], heranca: herancaDoFilhote(p, g) });
     p.descansaAte = g.descansaAte = agora + E.descansoFilhote * HORA / p.velocidade;
-    p.equipe.push(guardar(ovo, agora));
+    p.equipe.push(separar(ovo, false));
     p.feitos.filhotes++;
     return sim(`${PD.nomeDe(p)} e ${PD.nomeDe(g)} têm um ovo!`);
   }
@@ -178,7 +189,7 @@
   }
 
   Object.assign(PD, {
-    DO_JOGADOR, trocarPet, podeAbrirOvo, chocarOutro, temVaga, formaDaFusao, podeFundir, poderDaFusao, fundir, podeTerFilhote, terFilhote, herancaDoFilhote, misturarCores,
+    DO_JOGADOR, comoDono, selecionar, avancarTime, precoDoOvo, vagaLivre, podeAbrirOvo, chocarOutro, temVaga, formaDaFusao, podeFundir, poderDaFusao, fundir, podeTerFilhote, terFilhote, herancaDoFilhote, misturarCores,
     podeViajar, podeIrPara, temBonus, moedasDaViagem, enviar, jaVoltou, recolher, chamarDeVolta, viajando,
   });
 })((globalThis.PD ??= {}));

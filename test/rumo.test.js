@@ -9,34 +9,34 @@ const atrib = (x) => ({ ...PD.distribuir(0), ...x });
 const ids = (p, t = DIA) => PD.sugestoes(p, t).map((s) => s.id);
 
 test('com objetivo o pet espera por ele, mesmo com idade e outro caminho cumprido', () => {
-  const novato = (x) => pet('brasalto', { idade: PD.ESTAGIOS.novato.dura - 1, poder: 12, atributos: atrib({ forca: 12 }), ...x });
-  const livre = novato(), preso = novato({ vitorias: 5 });
-  assert.ok(PD.marcarMeta(preso, 'raiozil').ok);
+  const novato = (x) => pet('ossito', { idade: PD.ESTAGIOS.novato.dura - 1, poder: 12, atributos: atrib({ forca: 12 }), ...x });
+  const livre = novato(), preso = novato();
+  assert.ok(PD.marcarMeta(preso, 'escudosso').ok);
   for (const p of [livre, preso]) PD.avancar(p, DIA + 2 * MIN);
-  assert.equal(livre.id, 'magmoro');
-  assert.equal(preso.id, 'brasalto');
-  preso.atributos.agilidade = 8;
+  assert.equal(livre.id, 'duelosso');
+  assert.equal(preso.id, 'ossito');
+  preso.atributos.defesa = 13;
   PD.avancar(preso, DIA + 4 * MIN);
-  assert.equal(preso.id, 'raiozil', 'cumpriu, evolui para o objetivo');
+  assert.equal(preso.id, 'escudosso', 'cumpriu, evolui para o objetivo');
   assert.equal(preso.meta, '', 'o objetivo é só daquele estágio');
 });
 
 test('objetivo só aceita forma possível e pode ser tirado', () => {
-  const p = pet('brasalto', { atributos: atrib({ forca: 12 }), poder: 12 });
-  assert.ok(!PD.marcarMeta(p, 'solarion').ok);
+  const p = pet('ossito', { atributos: atrib({ forca: 12, defesa: 12 }), poder: 24 });
+  assert.ok(!PD.marcarMeta(p, 'retalhosso').ok);
   assert.ok(!PD.marcarMeta(pet('ovo'), 'gotim').ok);
-  PD.marcarMeta(p, 'fornalux');
-  assert.equal(PD.rotaAtual(p)[0], 'fornalux', 'o padrão também pode ser escolhido');
+  PD.marcarMeta(p, 'escudosso');
+  assert.equal(PD.rotaAtual(p)[0], 'escudosso', 'no empate, o objetivo desempata');
   PD.marcarMeta(p, '');
-  assert.equal(PD.rotaAtual(p)[0], 'magmoro');
+  assert.equal(PD.rotaAtual(p)[0], 'duelosso');
   p.meta = 'naoexiste';
-  assert.equal(PD.rotaAtual(p)[0], 'magmoro', 'objetivo inválido é ignorado');
+  assert.equal(PD.rotaAtual(p)[0], 'duelosso', 'objetivo inválido é ignorado');
 });
 
-test('as pistas vão primeiro para o objetivo', () => {
-  const p = pet('faisquito', { contaPista: PD.PISTA - 1 });
-  PD.marcarMeta(p, 'auralume');
-  assert.equal(PD.buscarPista(p).para, 'auralume');
+test('as pistas revelam a forma rara que é o objetivo', () => {
+  const p = pet('retalhosso', { contaPista: PD.PISTA - 1 });
+  PD.marcarMeta(p, 'ossoberano');
+  assert.equal(PD.buscarPista(p).para, 'ossoberano');
 });
 
 test('jogo salvo sem os campos novos continua, e guardado e fusão ficam sem objetivo', () => {
@@ -98,7 +98,8 @@ test('sugestões: o urgente primeiro, e só o que dá para fazer', () => {
   p.fome = 0;
   assert.equal(ids(p)[0], 'carne');
   assert.equal(ids(Object.assign(p, { doente: true }))[0], 'remedio');
-  assert.equal(ids(pet('ovo', { calor: 0 }))[0], 'aquecer');
+  assert.deepEqual(ids(pet('ovo')), ['escolher']);
+  assert.equal(ids(pet('ovo', { calor: 0, ovo: 'fogo' }))[0], 'aquecer');
 });
 
 test('sugestões: existe sempre uma, sem repetir, e nenhuma acorda o pet', () => {
@@ -112,7 +113,7 @@ test('sugestões: existe sempre uma, sem repetir, e nenhuma acorda o pet', () =>
 test('resumo da ausência conta o que aconteceu, e cala quando não houve nada', () => {
   const p = pet('fenixal', { energia: 1 }), antes = PD.fotoDaAusencia(p, DIA), fim = DIA + 12 * HORA;
   const r = PD.resumoDaAusencia(antes, p, PD.avancar(p, fim), fim);
-  assert.ok(r.some((l) => /3 coisas/.test(l)) && r.some((l) => /energia subiu de 1 para 5/.test(l)), r.join(' '));
+  assert.ok(r.some((l) => /3 coisas/.test(l)) && r.some((l) => /energia de Fenixal subiu de 1 para 5/.test(l)), r.join(' '));
   const q = pet('fenixal');
   assert.deepEqual(PD.resumoDaAusencia(PD.fotoDaAusencia(q, DIA), q, [], DIA), []);
 });

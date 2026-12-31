@@ -42,8 +42,9 @@ test('o que vem de fora é conferido antes de entrar no jogo', () => {
   assert.ok(!('moedas' in g) && !('viagem' in g) && g.pais.length === 2 && g.descansaAte <= T + 24 * 3600000);
 });
 
-test('um pet guardado sai e volta igual', () => {
-  const { pet: p } = PD.chocarOutro(pet('solarion', { apelido: 'Sol', poder: 44, totalVitorias: 7, treinos: 5, herdados: ['gotim'], cor: Array(12).fill(0.5) }), 'comum', T);
+test('um pet do time sai e volta igual', () => {
+  const p = pet('solarion', { apelido: 'Sol', poder: 44, totalVitorias: 7, treinos: 5, herdados: ['gotim'], cor: Array(12).fill(0.5), mutacao: 'sombra', moedas: 99 });
+  PD.chocarOutro(p, 'agua', T);
   const antes = structuredClone(p), vitorias = PD.CONQUISTAS.vencer25.valor(p);
   const { envio } = PD.prepararEnvio(p, 'ana', { tipo: 'pet', i: 0 }, { id: 'x' });
   assert.equal(p.equipe.length, 0);

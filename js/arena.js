@@ -12,15 +12,35 @@
   const unir = (v) => { const n = Math.hypot(v.x, v.z); return n > 1 ? { x: v.x / n, z: v.z / n } : v; };
   const golpesDe = (q) => PD.ataques(q.id, q.herdados).filter((g) => !g.falta);
 
+  // Põe um lutador na arena, com tudo zerado a partir de agora. A vida e os efeitos ele traz.
+  function vestir(b, q, nome, x, z) {
+    const golpes = golpesDe(q);
+    return Object.assign(q, { lado: nome, x, z, corpo: RAIO[nivelDe(q.id)], olha: nome === 'eu' ? 1 : -1, golpes, pronto: Object.fromEntries(golpes.map((g) => [g.id, b.t + seg(g.inicio)])),
+      prontoEsquiva: 0, acao: null, fila: null, presoAte: 0, livreAte: 0, contraAte: 0, queimaEm: 0, bateu: -99, anda: false, vista: undefined });
+  }
   function entrar(b, rng = Math.random) {
     Object.assign(b, { t: 0, tiros: [], areas: [], raios: [], avisos: [], registro: [], sorte: rng });
-    for (const [q, nome, x, z] of [[b.eu, 'eu', 62, 176], [b.rival, 'rival', 178, 60]]) {
-      const golpes = golpesDe(q);
-      Object.assign(q, { lado: nome, x, z, corpo: RAIO[nivelDe(q.id)], olha: nome === 'eu' ? 1 : -1, golpes, pronto: Object.fromEntries(golpes.map((g) => [g.id, seg(g.inicio)])),
-        prontoEsquiva: 0, acao: null, fila: null, presoAte: 0, livreAte: 0, contraAte: 0, queimaEm: 0, bateu: -99, anda: false });
-    }
-    b.rival.ia = novaIa(b.rival);
+    vestir(b, b.eu, 'eu', 62, 176);
+    vestir(b, b.rival, 'rival', 178, 60).ia = novaIa(b.rival, 0);
     return b;
+  }
+  // O pet em campo sai e outro entra no lugar dele, protegido por um instante.
+  function trocar(b, novo) {
+    const { x, z } = b.eu;
+    b.caiu = false;
+    b.eu = vestir(b, novo, 'eu', x, z);
+    b.eu.livreAte = b.t + seg(BT.entrada);
+    b.trocaEm = b.t + seg(BT.esperaTroca);
+    b.avisos.push({ tipo: 'entrou', quem: 'eu' });
+  }
+  // O próximo do treinador entra quando o da frente cai.
+  function chamar(b) {
+    b.caidos.push(b.rival);
+    b.rival = vestir(b, b.fila.shift(), 'rival', 178, 60);
+    b.rival.ia = novaIa(b.rival, b.t);
+    b.rival.livreAte = b.t + seg(BT.entrada);
+    b.tiros = b.tiros.filter((s) => s.de === 'eu'); b.areas = []; b.raios = [];
+    b.avisos.push({ tipo: 'entrou', quem: 'rival' });
   }
 
   // ---------- o que cada um faz ----------
@@ -152,7 +172,7 @@
 
   // Um passo do mundo. Quando b.fim deixa de ser nulo, a luta acabou.
   function passo(b, comando = {}) {
-    if (b.fim) return b;
+    if (b.fim || b.caiu) return b; // "caiu": a luta espera o jogador dizer quem entra
     b.t++;
     agir(b, b.eu, b.rival, comando);
     agir(b, b.rival, b.eu, pensar(b, b.rival, b.eu, b.sorte));
@@ -161,17 +181,18 @@
     voar(b);
     arder(b, rival);
     arder(b, eu);
-    if (!rival.hp) b.fim = 'vitoria';
-    else if (!eu.hp) b.fim = 'derrota';
-    else if (b.t >= BT.dura * SEG) { b.fim = eu.hp / eu.max > rival.hp / rival.max ? 'vitoria' : 'derrota'; b.tempo = true; }
+    if (!rival.hp) { if (b.fila?.length) chamar(b); else b.fim = 'vitoria'; }
+    if (!b.fim && !eu.hp) { if (b.temReserva) { b.caiu = true; b.tiros = []; b.areas = []; b.raios = []; } else b.fim = 'derrota'; }
+    if (!b.fim && b.t >= (b.dura ?? BT.dura) * SEG) { b.fim = resto([b.eu, ...Object.values(b.time ?? {}).filter((q) => q !== b.eu)]) > resto([b.rival, ...(b.fila ?? []), ...(b.caidos ?? [])]) ? 'vitoria' : 'derrota'; b.tempo = true; }
     return b;
   }
+  const resto = (lista) => lista.reduce((n, q) => n + q.hp / q.max, 0) / lista.length; // parte da vida que sobrou, na média de quem lutou
 
   // ---------- o rival ----------
-  const novaIa = (q) => {
+  const novaIa = (q, t = 0) => {
     const [pausa, reflexo, erro] = BT.ia[Math.max(0, nivelDe(q.id) - 2)];
     const e = PD.ESTILOS[PD.CRIATURAS[q.id].tipo];
-    return { estilo: e, pausa: pausa * e.pausa, reflexo: reflexo * e.reflexo, erro, proximo: seg(1.6), muda: 0, salto: seg(3), dir: { x: 0, z: 0 }, plano: null, visto: new Set() };
+    return { estilo: e, pausa: pausa * e.pausa, reflexo: reflexo * e.reflexo, erro, proximo: t + seg(1.6), muda: 0, salto: t + seg(3), dir: { x: 0, z: 0 }, plano: null, visto: new Set() };
   };
   // Decide o comando de um lado. Só usa o que está na tela: tiros no ar, marcas no chão e golpes sendo preparados.
   function pensar(b, q, alvo, sorte) {
@@ -241,9 +262,9 @@
     rival.bateu = b.t;
     b.avisos.push({ tipo: 'dano', quem: 'rival', golpe: golpe.id, aliado: aliado.id, dano: r.dano, notas: r.notas });
     enfurecer(b);
-    if (!rival.hp) b.fim = 'vitoria';
+    if (!rival.hp && !b.fila?.length) b.fim = 'vitoria';
     return true;
   }
 
-  Object.assign(PD, { arena: { ...ARENA, entrar, passo, pensar, novaIa, ajudar, recargaEsquiva, SEG } });
+  Object.assign(PD, { arena: { ...ARENA, entrar, trocar, passo, pensar, novaIa, ajudar, recargaEsquiva, SEG } });
 })((globalThis.PD ??= {}));
